@@ -1,18 +1,10 @@
-const { randomUUID } = require("node:crypto");
-
-// Temporary sample data. MongoDB will replace this list in a later lesson.
-const problems = [
-  {
-    id: "1",
-    title: "Sum Two Integers",
-    difficulty: "Easy"
-  },
-  {
-    id: "2",
-    title: "Reverse a String",
-    difficulty: "Easy"
-  }
-];
+const {
+  findProblemById,
+  findProblems,
+  insertProblem,
+  updateProblemTitle,
+  removeProblemById
+} = require("../repositories/problem.repository");
 
 function getProblems(req, res) {
   const difficulty = req.query.difficulty;
@@ -25,13 +17,7 @@ function getProblems(req, res) {
     });
   }
 
-  let result = problems;
-
-  if (difficulty !== undefined) {
-    result = problems.filter(
-      (problem) => problem.difficulty === difficulty
-    );
-  }
+  const result = findProblems(difficulty);
 
   return res.status(200).json({
     success: true,
@@ -42,7 +28,7 @@ function getProblems(req, res) {
 
 function getProblem(req, res) {
   const problemId = req.params.id;
-  const problem = problems.find((item) => item.id === problemId);
+  const problem = findProblemById(problemId);
 
   if (!problem) {
     return res.status(404).json({
@@ -78,13 +64,7 @@ function createProblem(req, res) {
     });
   }
 
-  const problem = {
-    id: randomUUID(),
-    title: title.trim(),
-    difficulty
-  };
-
-  problems.push(problem);
+  const problem = insertProblem(title.trim(), difficulty);
 
   return res.status(201).json({
     success: true,
@@ -94,11 +74,9 @@ function createProblem(req, res) {
 }
 
 function updateProblem(req, res) {
-  const problem = problems.find(
-    (item) => item.id === req.params.id
-  );
+  const existingProblem = findProblemById(req.params.id);
 
-  if (!problem) {
+  if (!existingProblem) {
     return res.status(404).json({
       success: false,
       message: "Problem not found",
@@ -116,7 +94,10 @@ function updateProblem(req, res) {
     });
   }
 
-  problem.title = title.trim();
+  const problem = updateProblemTitle(
+    req.params.id,
+    title.trim()
+  );
 
   return res.status(200).json({
     success: true,
@@ -126,11 +107,9 @@ function updateProblem(req, res) {
 }
 
 function deleteProblem(req, res) {
-  const index = problems.findIndex(
-    (problem) => problem.id === req.params.id
-  );
+  const deleted = removeProblemById(req.params.id);
 
-  if (index === -1) {
+  if (!deleted) {
     return res.status(404).json({
       success: false,
       message: "Problem not found",
@@ -138,7 +117,6 @@ function deleteProblem(req, res) {
     });
   }
 
-  problems.splice(index, 1);
   return res.status(204).end();
 }
 

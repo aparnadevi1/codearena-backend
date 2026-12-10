@@ -4,7 +4,10 @@
   "description": "Step-by-step CodeArena learning project",
   "main": "services/problem-service/src/server.js",
   "private": true,
-  "scripts": {},
+  "scripts": {
+    "start": "node services/problem-service/src/server.js",
+    "dev": "node --watch services/problem-service/src/server.js"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",

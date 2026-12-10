@@ -28,4 +28,18 @@ app.use((err, req, res, next) => {
   return next(err);
 });
 
+app.use((err, req, res, next) => {
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  console.error(err);
+
+  return res.status(500).json({
+    success: false,
+    message: "Internal server error",
+    data: null
+  });
+});
+
 module.exports = app;

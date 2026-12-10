@@ -5,8 +5,10 @@ An incremental implementation of the CodeArena backend, starting with the proble
 ## Current implementation
 
 - Node.js and Express application with separate app, server, route and controller files.
+- Repository functions handle all problem data access; sample data and validated server configuration live in separate modules.
 - Health endpoint.
 - JSON responses for unknown routes (HTTP 404) and malformed JSON request bodies (HTTP 400).
+- Unexpected errors are logged in the server terminal and return a general JSON HTTP 500 response when response headers have not been sent.
 - List sample problems.
 - Filter the problem list by Easy, Medium or Hard difficulty.
 - Fetch a sample problem by ID, returning HTTP 404 when it is missing.
@@ -22,10 +24,19 @@ Requires Node.js and npm.
 
 ```powershell
 npm ci
-node services/problem-service/src/server.js
+npm start
 ```
 
-The service listens on http://127.0.0.1:4101.
+The service listens on http://127.0.0.1:4101 by default. Set the `PORT` environment variable to choose another port:
+
+```powershell
+$env:PORT = "4201"
+npm run dev
+```
+
+This uses http://127.0.0.1:4201. The port must be an integer between 1 and 65535; invalid values stop startup with an error. An unset or empty value uses 4101. To return to the default, stop the server, run `Remove-Item Env:PORT`, then start it again.
+
+For development, use `npm run dev` instead of `npm start`. Node's watch mode restarts the server when a loaded source file changes. Each restart resets the in-memory problem data. Requires Node.js 22 or later.
 
 | Method | Endpoint | Result |
 |---|---|---|
@@ -45,6 +56,6 @@ POST accepts JSON such as `{"title":"Palindrome Check","difficulty":"Easy"}`. Ti
 
 PATCH accepts JSON such as `{"title":"Add Two Numbers"}`. This learning endpoint updates only the title, using the same title-validation rules as POST. Other fields are not updated. Changes are in memory and disappear on restart.
 
-server.js starts the server → app.js mounts a router → the router matches the method/path → the controller builds the JSON response.
+server.js loads the validated port and starts the server → app.js mounts a router → the router matches the method/path → the controller validates input → the repository accesses the shared sample array → the controller sends the HTTP response.
 
 The repository excludes node_modules, local .env files and logs. Install dependencies from the committed package-lock.json.

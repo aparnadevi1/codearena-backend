@@ -1,0 +1,14 @@
+{
+  "name": "codearena-learning",
+  "version": "1.0.0",
+  "description": "Step-by-step CodeArena learning project",
+  "main": "services/problem-service/src/server.js",
+  "private": true,
+  "scripts": {},
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

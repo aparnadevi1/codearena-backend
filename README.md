@@ -6,6 +6,7 @@ An incremental implementation of the CodeArena backend, starting with the proble
 
 - Node.js and Express application with separate app, server, route and controller files.
 - Repository functions handle all problem data access; sample data and validated server configuration live in separate modules.
+- Controllers call service functions for all problem operations and use shared title and difficulty validators.
 - Health endpoint.
 - JSON responses for unknown routes (HTTP 404) and malformed JSON request bodies (HTTP 400).
 - Unexpected errors are logged in the server terminal and return a general JSON HTTP 500 response when response headers have not been sent.
@@ -56,6 +57,6 @@ POST accepts JSON such as `{"title":"Palindrome Check","difficulty":"Easy"}`. Ti
 
 PATCH accepts JSON such as `{"title":"Add Two Numbers"}`. This learning endpoint updates only the title, using the same title-validation rules as POST. Other fields are not updated. Changes are in memory and disappear on restart.
 
-server.js loads the validated port and starts the server → app.js mounts a router → the router matches the method/path → the controller validates input → the repository accesses the shared sample array → the controller sends the HTTP response.
+server.js loads the validated port and starts the server → app.js mounts a router → the router matches the method/path → the controller validates input → the service calls the repository → the repository accesses the shared sample array → the controller sends the HTTP response.
 
 The repository excludes node_modules, local .env files and logs. Install dependencies from the committed package-lock.json.

@@ -1,15 +1,19 @@
 const {
-  findProblemById,
-  findProblems,
-  insertProblem,
-  updateProblemTitle,
-  removeProblemById
-} = require("../repositories/problem.repository");
+  isValidTitle,
+  isValidDifficulty
+} = require("../validators/problem.validator");
+const {
+  getProblemById,
+  listProblems,
+  addProblem,
+  editProblemTitle,
+  deleteProblemById
+} = require("../services/problem.service");
 
 function getProblems(req, res) {
   const difficulty = req.query.difficulty;
 
-  if (difficulty !== undefined && !["Easy", "Medium", "Hard"].includes(difficulty)) {
+  if (difficulty !== undefined && !isValidDifficulty(difficulty)) {
     return res.status(400).json({
       success: false,
       message: "Difficulty must be Easy, Medium or Hard",
@@ -17,7 +21,7 @@ function getProblems(req, res) {
     });
   }
 
-  const result = findProblems(difficulty);
+  const result = listProblems(difficulty);
 
   return res.status(200).json({
     success: true,
@@ -28,7 +32,7 @@ function getProblems(req, res) {
 
 function getProblem(req, res) {
   const problemId = req.params.id;
-  const problem = findProblemById(problemId);
+  const problem = getProblemById(problemId);
 
   if (!problem) {
     return res.status(404).json({
@@ -48,7 +52,7 @@ function getProblem(req, res) {
 function createProblem(req, res) {
   const { title, difficulty = "Easy" } = req.body || {};
 
-  if (typeof title !== "string" || !title.trim() || title.trim().length > 200) {
+  if (!isValidTitle(title)) {
     return res.status(400).json({
       success: false,
       message: "Title must be a non-empty string of at most 200 characters",
@@ -56,7 +60,7 @@ function createProblem(req, res) {
     });
   }
 
-  if (!["Easy", "Medium", "Hard"].includes(difficulty)) {
+  if (!isValidDifficulty(difficulty)) {
     return res.status(400).json({
       success: false,
       message: "Difficulty must be Easy, Medium or Hard",
@@ -64,7 +68,7 @@ function createProblem(req, res) {
     });
   }
 
-  const problem = insertProblem(title.trim(), difficulty);
+  const problem = addProblem(title.trim(), difficulty);
 
   return res.status(201).json({
     success: true,
@@ -74,7 +78,7 @@ function createProblem(req, res) {
 }
 
 function updateProblem(req, res) {
-  const existingProblem = findProblemById(req.params.id);
+  const existingProblem = getProblemById(req.params.id);
 
   if (!existingProblem) {
     return res.status(404).json({
@@ -86,7 +90,7 @@ function updateProblem(req, res) {
 
   const { title } = req.body || {};
 
-  if (typeof title !== "string" || !title.trim() || title.trim().length > 200) {
+  if (!isValidTitle(title)) {
     return res.status(400).json({
       success: false,
       message: "Title must be a non-empty string of at most 200 characters",
@@ -94,7 +98,7 @@ function updateProblem(req, res) {
     });
   }
 
-  const problem = updateProblemTitle(
+  const problem = editProblemTitle(
     req.params.id,
     title.trim()
   );
@@ -107,7 +111,7 @@ function updateProblem(req, res) {
 }
 
 function deleteProblem(req, res) {
-  const deleted = removeProblemById(req.params.id);
+  const deleted = deleteProblemById(req.params.id);
 
   if (!deleted) {
     return res.status(404).json({

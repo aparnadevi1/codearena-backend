@@ -5,7 +5,7 @@ async function findProblemById(id) {
   return problems.find((problem) => problem.id === id);
 }
 
-function findProblems(difficulty) {
+async function findProblems(difficulty) {
   if (difficulty === undefined) {
     return problems;
   }
@@ -15,7 +15,7 @@ function findProblems(difficulty) {
   );
 }
 
-function insertProblem(title, difficulty) {
+async function insertProblem(title, difficulty) {
   const problem = {
     id: randomUUID(),
     title,
@@ -27,8 +27,8 @@ function insertProblem(title, difficulty) {
   return problem;
 }
 
-function updateProblemTitle(id, title) {
-  const problem = problems.find((problem) => problem.id === id);
+async function updateProblemTitle(id, title) {
+  const problem = await findProblemById(id);
 
   if (!problem) {
     return undefined;
@@ -39,7 +39,7 @@ function updateProblemTitle(id, title) {
   return problem;
 }
 
-function removeProblemById(id) {
+async function removeProblemById(id) {
   const index = problems.findIndex(
     (problem) => problem.id === id
   );

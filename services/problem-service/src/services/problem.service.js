@@ -10,20 +10,20 @@ async function getProblemById(id) {
   return await findProblemById(id);
 }
 
-function listProblems(difficulty) {
-  return findProblems(difficulty);
+async function listProblems(difficulty) {
+  return await findProblems(difficulty);
 }
 
-function addProblem(title, difficulty) {
-  return insertProblem(title, difficulty);
+async function addProblem(title, difficulty) {
+  return await insertProblem(title, difficulty);
 }
 
-function editProblemTitle(id, title) {
-  return updateProblemTitle(id, title);
+async function editProblemTitle(id, title) {
+  return await updateProblemTitle(id, title);
 }
 
-function deleteProblemById(id) {
-  return removeProblemById(id);
+async function deleteProblemById(id) {
+  return await removeProblemById(id);
 }
 
 module.exports = {

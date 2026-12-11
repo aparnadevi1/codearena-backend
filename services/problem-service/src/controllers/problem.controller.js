@@ -10,7 +10,7 @@ const {
   deleteProblemById
 } = require("../services/problem.service");
 
-function getProblems(req, res) {
+async function getProblems(req, res) {
   const difficulty = req.query.difficulty;
 
   if (difficulty !== undefined && !isValidDifficulty(difficulty)) {
@@ -21,7 +21,7 @@ function getProblems(req, res) {
     });
   }
 
-  const result = listProblems(difficulty);
+  const result = await listProblems(difficulty);
 
   return res.status(200).json({
     success: true,
@@ -49,7 +49,7 @@ async function getProblem(req, res) {
   });
 }
 
-function createProblem(req, res) {
+async function createProblem(req, res) {
   const { title, difficulty = "Easy" } = req.body || {};
 
   if (!isValidTitle(title)) {
@@ -68,7 +68,7 @@ function createProblem(req, res) {
     });
   }
 
-  const problem = addProblem(title.trim(), difficulty);
+  const problem = await addProblem(title.trim(), difficulty);
 
   return res.status(201).json({
     success: true,
@@ -98,10 +98,18 @@ async function updateProblem(req, res) {
     });
   }
 
-  const problem = editProblemTitle(
+  const problem = await editProblemTitle(
     req.params.id,
     title.trim()
   );
+
+  if (!problem) {
+    return res.status(404).json({
+      success: false,
+      message: "Problem not found",
+      data: null
+    });
+  }
 
   return res.status(200).json({
     success: true,
@@ -110,8 +118,8 @@ async function updateProblem(req, res) {
   });
 }
 
-function deleteProblem(req, res) {
-  const deleted = deleteProblemById(req.params.id);
+async function deleteProblem(req, res) {
+  const deleted = await deleteProblemById(req.params.id);
 
   if (!deleted) {
     return res.status(404).json({

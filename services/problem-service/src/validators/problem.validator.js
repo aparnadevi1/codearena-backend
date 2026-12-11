@@ -24,9 +24,17 @@ function isValidInputFormat(inputFormat) {
   );
 }
 
+function isValidOutputFormat(outputFormat) {
+  return (
+    typeof outputFormat === "string" &&
+    outputFormat.trim().length <= 5000
+  );
+}
+
 module.exports = {
   isValidTitle,
   isValidDifficulty,
   isValidDescription,
-  isValidInputFormat
+  isValidInputFormat,
+  isValidOutputFormat
 };

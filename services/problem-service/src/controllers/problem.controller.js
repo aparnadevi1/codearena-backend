@@ -2,7 +2,8 @@ const {
   isValidTitle,
   isValidDifficulty,
   isValidDescription,
-  isValidInputFormat
+  isValidInputFormat,
+  isValidOutputFormat
 } = require("../validators/problem.validator");
 const {
   getProblemById,
@@ -11,6 +12,7 @@ const {
   editProblemTitle,
   editProblemDescription,
   editProblemInputFormat,
+  editProblemOutputFormat,
   deleteProblemById
 } = require("../services/problem.service");
 
@@ -58,7 +60,8 @@ async function createProblem(req, res) {
     title,
     difficulty = "Easy",
     description = "",
-    inputFormat = ""
+    inputFormat = "",
+    outputFormat = ""
   } = req.body || {};
 
   if (!isValidTitle(title)) {
@@ -93,11 +96,20 @@ async function createProblem(req, res) {
     });
   }
 
+  if (!isValidOutputFormat(outputFormat)) {
+    return res.status(400).json({
+      success: false,
+      message: "Output format must be a string of at most 5000 characters",
+      data: null
+    });
+  }
+
   const problem = await addProblem(
     title.trim(),
     difficulty,
     description.trim(),
-    inputFormat.trim()
+    inputFormat.trim(),
+    outputFormat.trim()
   );
 
   return res.status(201).json({
@@ -230,6 +242,47 @@ async function updateInputFormat(req, res) {
   });
 }
 
+async function updateOutputFormat(req, res) {
+  const existingProblem = await getProblemById(req.params.id);
+
+  if (!existingProblem) {
+    return res.status(404).json({
+      success: false,
+      message: "Problem not found",
+      data: null
+    });
+  }
+
+  const { outputFormat } = req.body || {};
+
+  if (!isValidOutputFormat(outputFormat)) {
+    return res.status(400).json({
+      success: false,
+      message: "Output format must be a string of at most 5000 characters",
+      data: null
+    });
+  }
+
+  const problem = await editProblemOutputFormat(
+    req.params.id,
+    outputFormat.trim()
+  );
+
+  if (!problem) {
+    return res.status(404).json({
+      success: false,
+      message: "Problem not found",
+      data: null
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Problem output format updated successfully",
+    data: problem
+  });
+}
+
 async function deleteProblem(req, res) {
   const deleted = await deleteProblemById(req.params.id);
 
@@ -244,4 +297,4 @@ async function deleteProblem(req, res) {
   return res.status(204).end();
 }
 
-module.exports = { getProblems, getProblem, createProblem, updateProblem, updateDescription, updateInputFormat, deleteProblem };
+module.exports = { getProblems, getProblem, createProblem, updateProblem, updateDescription, updateInputFormat, updateOutputFormat, deleteProblem };

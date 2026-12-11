@@ -1,5 +1,5 @@
 const express = require("express");
-const { getProblems, getProblem, createProblem, updateProblem, updateDescription, updateInputFormat, deleteProblem } = require("../controllers/problem.controller");
+const { getProblems, getProblem, createProblem, updateProblem, updateDescription, updateInputFormat, updateOutputFormat, deleteProblem } = require("../controllers/problem.controller");
 
 const router = express.Router();
 
@@ -9,6 +9,7 @@ router.post("/", createProblem);
 router.patch("/:id", updateProblem);
 router.patch("/:id/description", updateDescription);
 router.patch("/:id/input-format", updateInputFormat);
+router.patch("/:id/output-format", updateOutputFormat);
 router.delete("/:id", deleteProblem);
 
 module.exports = router;

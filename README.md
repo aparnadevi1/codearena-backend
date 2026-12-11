@@ -56,11 +56,14 @@ For development, use `npm run dev` instead of `npm start`. Node's watch mode res
 | PATCH | /api/v1/problems/:id | Update a title; HTTP 200, 400 for an invalid title, or 404 for a missing problem |
 | PATCH | /api/v1/problems/:id/description | Update or clear a description; HTTP 200, 400 for invalid input, or 404 for a missing problem |
 | PATCH | /api/v1/problems/:id/input-format | Update or clear input instructions; HTTP 200, 400 for invalid input, or 404 for a missing problem |
+| PATCH | /api/v1/problems/:id/output-format | Update or clear output instructions; HTTP 200, 400 for invalid input, or 404 for a missing problem |
 | DELETE | /api/v1/problems/:id | Delete a problem; HTTP 204 with an empty body, or 404 for a missing problem |
 
 POST accepts JSON such as `{"title":"Palindrome Check","difficulty":"Easy"}`. Title is required and limited to 200 characters after trimming. Difficulty defaults to Easy and must be Easy, Medium or Hard. The server generates the ID. Use the returned UUID to fetch, update or delete the problem. Created problems persist across server restarts.
 
 ## Request flow
+
+POST accepts optional `outputFormat` text, defaulting to an empty string. All problem responses include it, with an empty-string fallback for older records. It is limited to 5,000 characters after trimming; internal line breaks remain. PATCH `/api/v1/problems/:id/output-format` requires this field and preserves all other fields. An explicit empty string clears it; omission or invalid input returns HTTP 400.
 
 POST accepts optional `inputFormat` text, defaulting to an empty string. Problem responses include it, with an empty-string fallback for older records. It is limited to 5,000 characters after trimming; internal line breaks remain. PATCH `/api/v1/problems/:id/input-format` requires this field and preserves all other fields. An explicit empty string clears the instructions; omission or invalid input returns HTTP 400.
 

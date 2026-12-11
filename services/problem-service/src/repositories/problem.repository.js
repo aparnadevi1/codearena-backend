@@ -1,56 +1,46 @@
-const { randomUUID } = require("node:crypto");
-const problems = require("../data/problems");
+const Problem = require("../models/problem.model");
+
+function toProblem(document) {
+  return {
+    id: document._id,
+    title: document.title,
+    difficulty: document.difficulty
+  };
+}
 
 async function findProblemById(id) {
-  return problems.find((problem) => problem.id === id);
+  const document = await Problem.findById(id);
+  return document ? toProblem(document) : undefined;
 }
 
 async function findProblems(difficulty) {
-  if (difficulty === undefined) {
-    return problems;
-  }
-
-  return problems.filter(
-    (problem) => problem.difficulty === difficulty
-  );
+  const filter = difficulty === undefined ? {} : { difficulty };
+  const documents = await Problem.find(filter);
+  return documents.map(toProblem);
 }
 
 async function insertProblem(title, difficulty) {
-  const problem = {
-    id: randomUUID(),
+  const document = await Problem.create({
     title,
     difficulty
-  };
+  });
 
-  problems.push(problem);
-
-  return problem;
+  return toProblem(document);
 }
 
 async function updateProblemTitle(id, title) {
-  const problem = await findProblemById(id);
+  const document = await Problem.findByIdAndUpdate(
+    id,
+    { $set: { title } },
+    { returnDocument: "after", runValidators: true }
+  );
 
-  if (!problem) {
-    return undefined;
-  }
-
-  problem.title = title;
-
-  return problem;
+  return document ? toProblem(document) : undefined;
 }
 
 async function removeProblemById(id) {
-  const index = problems.findIndex(
-    (problem) => problem.id === id
-  );
-
-  if (index === -1) {
-    return false;
-  }
-
-  problems.splice(index, 1);
-
-  return true;
+  const result = await Problem.deleteOne({ _id: id });
+  return result.deletedCount === 1;
 }
 
 module.exports = {

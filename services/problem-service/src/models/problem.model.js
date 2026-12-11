@@ -1,0 +1,25 @@
+const mongoose = require("mongoose");
+const { randomUUID } = require("node:crypto");
+
+const problemSchema = new mongoose.Schema({
+  _id: {
+    type: String,
+    default: randomUUID
+  },
+  title: {
+    type: String,
+    required: true,
+    trim: true,
+    maxlength: 200
+  },
+  difficulty: {
+    type: String,
+    enum: ["Easy", "Medium", "Hard"],
+    default: "Easy",
+    required: true
+  }
+});
+
+const Problem = mongoose.model("Problem", problemSchema);
+
+module.exports = Problem;

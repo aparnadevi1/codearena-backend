@@ -6,6 +6,7 @@ const {
   updateProblemDescription,
   updateProblemInputFormat,
   updateProblemOutputFormat,
+  updateProblemConstraints,
   removeProblemById
 } = require("../repositories/problem.repository");
 
@@ -17,8 +18,8 @@ async function listProblems(difficulty) {
   return await findProblems(difficulty);
 }
 
-async function addProblem(title, difficulty, description, inputFormat, outputFormat) {
-  return await insertProblem(title, difficulty, description, inputFormat, outputFormat);
+async function addProblem(title, difficulty, description, inputFormat, outputFormat, constraints) {
+  return await insertProblem(title, difficulty, description, inputFormat, outputFormat, constraints);
 }
 
 async function editProblemTitle(id, title) {
@@ -37,6 +38,10 @@ async function editProblemOutputFormat(id, outputFormat) {
   return await updateProblemOutputFormat(id, outputFormat);
 }
 
+async function editProblemConstraints(id, constraints) {
+  return await updateProblemConstraints(id, constraints);
+}
+
 async function deleteProblemById(id) {
   return await removeProblemById(id);
 }
@@ -49,5 +54,6 @@ module.exports = {
   editProblemDescription,
   editProblemInputFormat,
   editProblemOutputFormat,
+  editProblemConstraints,
   deleteProblemById
 };

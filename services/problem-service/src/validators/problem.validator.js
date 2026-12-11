@@ -31,10 +31,18 @@ function isValidOutputFormat(outputFormat) {
   );
 }
 
+function isValidConstraints(constraints) {
+  return (
+    typeof constraints === "string" &&
+    constraints.trim().length <= 5000
+  );
+}
+
 module.exports = {
   isValidTitle,
   isValidDifficulty,
   isValidDescription,
   isValidInputFormat,
-  isValidOutputFormat
+  isValidOutputFormat,
+  isValidConstraints
 };

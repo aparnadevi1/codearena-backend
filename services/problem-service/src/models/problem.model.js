@@ -30,6 +30,12 @@ const problemSchema = new mongoose.Schema({
     maxlength: 5000,
     default: ""
   },
+  constraints: {
+    type: String,
+    trim: true,
+    maxlength: 5000,
+    default: ""
+  },
   difficulty: {
     type: String,
     enum: ["Easy", "Medium", "Hard"],

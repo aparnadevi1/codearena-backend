@@ -3,7 +3,8 @@ const {
   isValidDifficulty,
   isValidDescription,
   isValidInputFormat,
-  isValidOutputFormat
+  isValidOutputFormat,
+  isValidConstraints
 } = require("../validators/problem.validator");
 const {
   getProblemById,
@@ -13,6 +14,7 @@ const {
   editProblemDescription,
   editProblemInputFormat,
   editProblemOutputFormat,
+  editProblemConstraints,
   deleteProblemById
 } = require("../services/problem.service");
 
@@ -61,7 +63,8 @@ async function createProblem(req, res) {
     difficulty = "Easy",
     description = "",
     inputFormat = "",
-    outputFormat = ""
+    outputFormat = "",
+    constraints = ""
   } = req.body || {};
 
   if (!isValidTitle(title)) {
@@ -104,12 +107,21 @@ async function createProblem(req, res) {
     });
   }
 
+  if (!isValidConstraints(constraints)) {
+    return res.status(400).json({
+      success: false,
+      message: "Constraints must be a string of at most 5000 characters",
+      data: null
+    });
+  }
+
   const problem = await addProblem(
     title.trim(),
     difficulty,
     description.trim(),
     inputFormat.trim(),
-    outputFormat.trim()
+    outputFormat.trim(),
+    constraints.trim()
   );
 
   return res.status(201).json({
@@ -283,6 +295,47 @@ async function updateOutputFormat(req, res) {
   });
 }
 
+async function updateConstraints(req, res) {
+  const existingProblem = await getProblemById(req.params.id);
+
+  if (!existingProblem) {
+    return res.status(404).json({
+      success: false,
+      message: "Problem not found",
+      data: null
+    });
+  }
+
+  const { constraints } = req.body || {};
+
+  if (!isValidConstraints(constraints)) {
+    return res.status(400).json({
+      success: false,
+      message: "Constraints must be a string of at most 5000 characters",
+      data: null
+    });
+  }
+
+  const problem = await editProblemConstraints(
+    req.params.id,
+    constraints.trim()
+  );
+
+  if (!problem) {
+    return res.status(404).json({
+      success: false,
+      message: "Problem not found",
+      data: null
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Problem constraints updated successfully",
+    data: problem
+  });
+}
+
 async function deleteProblem(req, res) {
   const deleted = await deleteProblemById(req.params.id);
 
@@ -297,4 +350,4 @@ async function deleteProblem(req, res) {
   return res.status(204).end();
 }
 
-module.exports = { getProblems, getProblem, createProblem, updateProblem, updateDescription, updateInputFormat, updateOutputFormat, deleteProblem };
+module.exports = { getProblems, getProblem, createProblem, updateProblem, updateDescription, updateInputFormat, updateOutputFormat, updateConstraints, deleteProblem };

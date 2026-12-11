@@ -12,6 +12,12 @@ const problemSchema = new mongoose.Schema({
     trim: true,
     maxlength: 200
   },
+  description: {
+    type: String,
+    trim: true,
+    maxlength: 20000,
+    default: ""
+  },
   difficulty: {
     type: String,
     enum: ["Easy", "Medium", "Hard"],

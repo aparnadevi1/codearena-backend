@@ -10,4 +10,11 @@ function isValidDifficulty(difficulty) {
   return ["Easy", "Medium", "Hard"].includes(difficulty);
 }
 
-module.exports = { isValidTitle, isValidDifficulty };
+function isValidDescription(description) {
+  return (
+    typeof description === "string" &&
+    description.trim().length <= 20000
+  );
+}
+
+module.exports = { isValidTitle, isValidDifficulty, isValidDescription };

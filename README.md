@@ -17,6 +17,7 @@ An incremental implementation of the CodeArena backend, starting with the proble
 - Fetch a stored problem by ID, returning HTTP 404 when it is missing.
 - Create a persistent problem with a validated title and difficulty.
 - Update an existing problem's title while preserving its ID and difficulty.
+- Create and edit optional descriptions with trimming and a 20,000-character limit; multiline text is preserved.
 - Delete a problem by ID, returning HTTP 204 with no response body, or HTTP 404 when it is missing.
 
 Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty. Authentication, evaluation, queues and the frontend are later stages.
@@ -53,11 +54,14 @@ For development, use `npm run dev` instead of `npm start`. Node's watch mode res
 | GET | /api/v1/problems/999 | HTTP 404, Problem not found |
 | POST | /api/v1/problems | HTTP 201 with the created problem, or HTTP 400 for invalid fields |
 | PATCH | /api/v1/problems/:id | Update a title; HTTP 200, 400 for an invalid title, or 404 for a missing problem |
+| PATCH | /api/v1/problems/:id/description | Update or clear a description; HTTP 200, 400 for invalid input, or 404 for a missing problem |
 | DELETE | /api/v1/problems/:id | Delete a problem; HTTP 204 with an empty body, or 404 for a missing problem |
 
 POST accepts JSON such as `{"title":"Palindrome Check","difficulty":"Easy"}`. Title is required and limited to 200 characters after trimming. Difficulty defaults to Easy and must be Easy, Medium or Hard. The server generates the ID. Use the returned UUID to fetch, update or delete the problem. Created problems persist across server restarts.
 
 ## Request flow
+
+POST also accepts an optional `description` string, defaulting to an empty string. All problem responses include description; older records without one return an empty string. Description length is limited to 20,000 characters after trimming. PATCH `/api/v1/problems/:id/description` requires a description field: `{"description":""}` intentionally clears it, while omitting the field returns HTTP 400. Description updates preserve title, ID and difficulty.
 
 PATCH accepts JSON such as `{"title":"Add Two Numbers"}`. This learning endpoint updates only the title, using the same title-validation rules as POST. Other fields are not updated. Saved changes persist across server restarts.
 

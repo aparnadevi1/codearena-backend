@@ -17,4 +17,16 @@ function isValidDescription(description) {
   );
 }
 
-module.exports = { isValidTitle, isValidDifficulty, isValidDescription };
+function isValidInputFormat(inputFormat) {
+  return (
+    typeof inputFormat === "string" &&
+    inputFormat.trim().length <= 5000
+  );
+}
+
+module.exports = {
+  isValidTitle,
+  isValidDifficulty,
+  isValidDescription,
+  isValidInputFormat
+};

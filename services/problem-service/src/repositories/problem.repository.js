@@ -5,7 +5,8 @@ function toProblem(document) {
     id: document._id,
     title: document.title,
     difficulty: document.difficulty,
-    description: document.description ?? ""
+    description: document.description ?? "",
+    inputFormat: document.inputFormat ?? ""
   };
 }
 
@@ -20,11 +21,12 @@ async function findProblems(difficulty) {
   return documents.map(toProblem);
 }
 
-async function insertProblem(title, difficulty, description) {
+async function insertProblem(title, difficulty, description, inputFormat) {
   const document = await Problem.create({
     title,
     difficulty,
-    description
+    description,
+    inputFormat
   });
 
   return toProblem(document);
@@ -50,6 +52,16 @@ async function updateProblemDescription(id, description) {
   return document ? toProblem(document) : undefined;
 }
 
+async function updateProblemInputFormat(id, inputFormat) {
+  const document = await Problem.findByIdAndUpdate(
+    id,
+    { $set: { inputFormat } },
+    { returnDocument: "after", runValidators: true }
+  );
+
+  return document ? toProblem(document) : undefined;
+}
+
 async function removeProblemById(id) {
   const result = await Problem.deleteOne({ _id: id });
   return result.deletedCount === 1;
@@ -61,5 +73,6 @@ module.exports = {
   insertProblem,
   updateProblemTitle,
   updateProblemDescription,
+  updateProblemInputFormat,
   removeProblemById
 };

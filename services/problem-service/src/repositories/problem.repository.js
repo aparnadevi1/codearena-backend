@@ -23,7 +23,14 @@ async function findProblems(difficulty) {
   return documents.map(toProblem);
 }
 
-async function insertProblem(title, difficulty, description, inputFormat, outputFormat, constraints) {
+async function insertProblem({
+  title,
+  difficulty,
+  description,
+  inputFormat,
+  outputFormat,
+  constraints
+}) {
   const document = await Problem.create({
     title,
     difficulty,

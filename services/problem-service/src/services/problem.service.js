@@ -18,8 +18,8 @@ async function listProblems(difficulty) {
   return await findProblems(difficulty);
 }
 
-async function addProblem(title, difficulty, description, inputFormat, outputFormat, constraints) {
-  return await insertProblem(title, difficulty, description, inputFormat, outputFormat, constraints);
+async function addProblem(problemData) {
+  return await insertProblem(problemData);
 }
 
 async function editProblemTitle(id, title) {

@@ -115,14 +115,14 @@ async function createProblem(req, res) {
     });
   }
 
-  const problem = await addProblem(
-    title.trim(),
+  const problem = await addProblem({
+    title: title.trim(),
     difficulty,
-    description.trim(),
-    inputFormat.trim(),
-    outputFormat.trim(),
-    constraints.trim()
-  );
+    description: description.trim(),
+    inputFormat: inputFormat.trim(),
+    outputFormat: outputFormat.trim(),
+    constraints: constraints.trim()
+  });
 
   return res.status(201).json({
     success: true,

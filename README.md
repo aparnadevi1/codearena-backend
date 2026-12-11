@@ -9,6 +9,7 @@ An incremental implementation of the CodeArena backend, starting with the proble
 - Controllers call service functions for all problem operations and use shared title and difficulty validators.
 - All problem CRUD operations use async/await through the controller, service and repository to read and write MongoDB.
 - Health endpoint.
+- Readiness endpoint reports HTTP 200 when Mongoose is connected, or HTTP 503 otherwise. It checks known connection state rather than performing a database ping.
 - JSON responses for unknown routes (HTTP 404) and malformed JSON request bodies (HTTP 400).
 - Unexpected errors are logged in the server terminal and return a general JSON HTTP 500 response when response headers have not been sent.
 - List stored problems.
@@ -45,6 +46,7 @@ For development, use `npm run dev` instead of `npm start`. Node's watch mode res
 | Method | Endpoint | Result |
 |---|---|---|
 | GET | /health | Service health response |
+| GET | /ready | HTTP 200 when the database is connected; HTTP 503 otherwise |
 | GET | /api/v1/problems | Sample problem list |
 | GET | /api/v1/problems?difficulty=Easy | Problems matching the requested difficulty |
 | GET | /api/v1/problems/:id | Stored problem with that UUID, or HTTP 404 |

@@ -6,8 +6,8 @@ const {
   removeProblemById
 } = require("../repositories/problem.repository");
 
-function getProblemById(id) {
-  return findProblemById(id);
+async function getProblemById(id) {
+  return await findProblemById(id);
 }
 
 function listProblems(difficulty) {

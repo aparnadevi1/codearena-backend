@@ -7,6 +7,7 @@ An incremental implementation of the CodeArena backend, starting with the proble
 - Node.js and Express application with separate app, server, route and controller files.
 - Repository functions handle all problem data access; sample data and validated server configuration live in separate modules.
 - Controllers call service functions for all problem operations and use shared title and difficulty validators.
+- Single-problem lookup uses async/await through the controller, service and repository as preparation for database access. Storage is still in memory.
 - Health endpoint.
 - JSON responses for unknown routes (HTTP 404) and malformed JSON request bodies (HTTP 400).
 - Unexpected errors are logged in the server terminal and return a general JSON HTTP 500 response when response headers have not been sent.

@@ -1,7 +1,7 @@
 const { randomUUID } = require("node:crypto");
 const problems = require("../data/problems");
 
-function findProblemById(id) {
+async function findProblemById(id) {
   return problems.find((problem) => problem.id === id);
 }
 
@@ -28,7 +28,7 @@ function insertProblem(title, difficulty) {
 }
 
 function updateProblemTitle(id, title) {
-  const problem = findProblemById(id);
+  const problem = problems.find((problem) => problem.id === id);
 
   if (!problem) {
     return undefined;

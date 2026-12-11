@@ -30,9 +30,9 @@ function getProblems(req, res) {
   });
 }
 
-function getProblem(req, res) {
+async function getProblem(req, res) {
   const problemId = req.params.id;
-  const problem = getProblemById(problemId);
+  const problem = await getProblemById(problemId);
 
   if (!problem) {
     return res.status(404).json({
@@ -77,8 +77,8 @@ function createProblem(req, res) {
   });
 }
 
-function updateProblem(req, res) {
-  const existingProblem = getProblemById(req.params.id);
+async function updateProblem(req, res) {
+  const existingProblem = await getProblemById(req.params.id);
 
   if (!existingProblem) {
     return res.status(404).json({

@@ -38,11 +38,42 @@ function isValidConstraints(constraints) {
   );
 }
 
+function isValidExamples(examples) {
+  if (!Array.isArray(examples) || examples.length > 10) {
+    return false;
+  }
+
+  return examples.every((example) => {
+    if (
+      example === null ||
+      typeof example !== "object" ||
+      Array.isArray(example)
+    ) {
+      return false;
+    }
+
+    return (
+      typeof example.input === "string" &&
+      example.input.length <= 10000 &&
+      typeof example.output === "string" &&
+      example.output.length <= 10000 &&
+      (
+        example.explanation === undefined ||
+        (
+          typeof example.explanation === "string" &&
+          example.explanation.trim().length <= 5000
+        )
+      )
+    );
+  });
+}
+
 module.exports = {
   isValidTitle,
   isValidDifficulty,
   isValidDescription,
   isValidInputFormat,
   isValidOutputFormat,
-  isValidConstraints
+  isValidConstraints,
+  isValidExamples
 };

@@ -1,6 +1,28 @@
 const mongoose = require("mongoose");
 const { randomUUID } = require("node:crypto");
 
+const exampleSchema = new mongoose.Schema(
+  {
+    input: {
+      type: String,
+      maxlength: 10000,
+      default: ""
+    },
+    output: {
+      type: String,
+      maxlength: 10000,
+      default: ""
+    },
+    explanation: {
+      type: String,
+      trim: true,
+      maxlength: 5000,
+      default: ""
+    }
+  },
+  { _id: false }
+);
+
 const problemSchema = new mongoose.Schema({
   _id: {
     type: String,
@@ -35,6 +57,10 @@ const problemSchema = new mongoose.Schema({
     trim: true,
     maxlength: 5000,
     default: ""
+  },
+  examples: {
+    type: [exampleSchema],
+    default: []
   },
   difficulty: {
     type: String,

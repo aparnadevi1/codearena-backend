@@ -4,7 +4,8 @@ const {
   isValidDescription,
   isValidInputFormat,
   isValidOutputFormat,
-  isValidConstraints
+  isValidConstraints,
+  isValidExamples
 } = require("../validators/problem.validator");
 const {
   getProblemById,
@@ -15,6 +16,7 @@ const {
   editProblemInputFormat,
   editProblemOutputFormat,
   editProblemConstraints,
+  editProblemExamples,
   deleteProblemById
 } = require("../services/problem.service");
 
@@ -64,7 +66,8 @@ async function createProblem(req, res) {
     description = "",
     inputFormat = "",
     outputFormat = "",
-    constraints = ""
+    constraints = "",
+    examples = []
   } = req.body || {};
 
   if (!isValidTitle(title)) {
@@ -115,13 +118,28 @@ async function createProblem(req, res) {
     });
   }
 
+  if (!isValidExamples(examples)) {
+    return res.status(400).json({
+      success: false,
+      message: "Examples must contain at most 10 valid input/output examples",
+      data: null
+    });
+  }
+
+  const cleanedExamples = examples.map((example) => ({
+    input: example.input,
+    output: example.output,
+    explanation: (example.explanation ?? "").trim()
+  }));
+
   const problem = await addProblem({
     title: title.trim(),
     difficulty,
     description: description.trim(),
     inputFormat: inputFormat.trim(),
     outputFormat: outputFormat.trim(),
-    constraints: constraints.trim()
+    constraints: constraints.trim(),
+    examples: cleanedExamples
   });
 
   return res.status(201).json({
@@ -336,6 +354,53 @@ async function updateConstraints(req, res) {
   });
 }
 
+async function updateExamples(req, res) {
+  const existingProblem = await getProblemById(req.params.id);
+
+  if (!existingProblem) {
+    return res.status(404).json({
+      success: false,
+      message: "Problem not found",
+      data: null
+    });
+  }
+
+  const { examples } = req.body || {};
+
+  if (!isValidExamples(examples)) {
+    return res.status(400).json({
+      success: false,
+      message: "Examples must contain at most 10 valid input/output examples",
+      data: null
+    });
+  }
+
+  const cleanedExamples = examples.map((example) => ({
+    input: example.input,
+    output: example.output,
+    explanation: (example.explanation ?? "").trim()
+  }));
+
+  const problem = await editProblemExamples(
+    req.params.id,
+    cleanedExamples
+  );
+
+  if (!problem) {
+    return res.status(404).json({
+      success: false,
+      message: "Problem not found",
+      data: null
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Problem examples updated successfully",
+    data: problem
+  });
+}
+
 async function deleteProblem(req, res) {
   const deleted = await deleteProblemById(req.params.id);
 
@@ -350,4 +415,4 @@ async function deleteProblem(req, res) {
   return res.status(204).end();
 }
 
-module.exports = { getProblems, getProblem, createProblem, updateProblem, updateDescription, updateInputFormat, updateOutputFormat, updateConstraints, deleteProblem };
+module.exports = { getProblems, getProblem, createProblem, updateProblem, updateDescription, updateInputFormat, updateOutputFormat, updateConstraints, updateExamples, deleteProblem };

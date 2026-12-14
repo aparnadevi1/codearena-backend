@@ -58,11 +58,14 @@ For development, use `npm run dev` instead of `npm start`. Node's watch mode res
 | PATCH | /api/v1/problems/:id/input-format | Update or clear input instructions; HTTP 200, 400 for invalid input, or 404 for a missing problem |
 | PATCH | /api/v1/problems/:id/output-format | Update or clear output instructions; HTTP 200, 400 for invalid input, or 404 for a missing problem |
 | PATCH | /api/v1/problems/:id/constraints | Update or clear constraints; HTTP 200, 400 for invalid input, or 404 for a missing problem |
+| PATCH | /api/v1/problems/:id/examples | Replace the ordered public examples list; HTTP 200, 400 for invalid input, or 404 for a missing problem |
 | DELETE | /api/v1/problems/:id | Delete a problem; HTTP 204 with an empty body, or 404 for a missing problem |
 
 POST accepts JSON such as `{"title":"Palindrome Check","difficulty":"Easy"}`. Title is required and limited to 200 characters after trimming. Difficulty defaults to Easy and must be Easy, Medium or Hard. The server generates the ID. Use the returned UUID to fetch, update or delete the problem. Created problems persist across server restarts.
 
 ## Request flow
+
+POST accepts optional `examples`, defaulting to an empty array; responses include them with an empty-list fallback for older records. Up to 10 public examples are allowed. Each requires string `input` and `output` of at most 10,000 characters each, preserving whitespace exactly. Optional `explanation` defaults to an empty string and is limited to 5,000 characters after trimming. Only these three example fields are stored and returned. PATCH `/api/v1/problems/:id/examples` requires the list and replaces it completely; `{"examples":[]}` intentionally clears it. Other problem fields are preserved. The current JSON request-body size limit also applies independently of field limits.
 
 POST accepts optional `constraints` text, defaulting to an empty string. All problem responses include it, with an empty-string fallback for older records. It is limited to 5,000 characters after trimming; internal line breaks remain. PATCH `/api/v1/problems/:id/constraints` requires this field and preserves all other fields. An explicit empty string clears it; omission or invalid input returns HTTP 400. Constraints are explanatory text and do not automatically enforce numeric ranges on test inputs.
 

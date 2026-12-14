@@ -65,6 +65,8 @@ POST accepts JSON such as `{"title":"Palindrome Check","difficulty":"Easy"}`. Ti
 
 ## Request flow
 
+JSON request bodies are limited to 2 MiB (2,097,152 bytes). Oversized bodies return HTTP 413 with a JSON error before controllers run. Field and example-count limits apply separately. Malformed JSON within the size limit returns HTTP 400.
+
 POST accepts optional `examples`, defaulting to an empty array; responses include them with an empty-list fallback for older records. Up to 10 public examples are allowed. Each requires string `input` and `output` of at most 10,000 characters each, preserving whitespace exactly. Optional `explanation` defaults to an empty string and is limited to 5,000 characters after trimming. Only these three example fields are stored and returned. PATCH `/api/v1/problems/:id/examples` requires the list and replaces it completely; `{"examples":[]}` intentionally clears it. Other problem fields are preserved. The current JSON request-body size limit also applies independently of field limits.
 
 POST accepts optional `constraints` text, defaulting to an empty string. All problem responses include it, with an empty-string fallback for older records. It is limited to 5,000 characters after trimming; internal line breaks remain. PATCH `/api/v1/problems/:id/constraints` requires this field and preserves all other fields. An explicit empty string clears it; omission or invalid input returns HTTP 400. Constraints are explanatory text and do not automatically enforce numeric ranges on test inputs.

@@ -5,7 +5,7 @@ const problemRoutes = require("./routes/problem.routes");
 
 const app = express();
 
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
 app.use("/health", healthRoutes);
 app.use("/ready", readinessRoutes);
 app.use("/api/v1/problems", problemRoutes);
@@ -19,6 +19,14 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({
+      success: false,
+      message: "Request body exceeds the 2 MiB limit",
+      data: null
+    });
+  }
+
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({
       success: false,

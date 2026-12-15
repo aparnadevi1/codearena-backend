@@ -23,6 +23,15 @@ const exampleSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const testCaseSchema = new mongoose.Schema(
+  {
+    input: { type: String, maxlength: 10000, default: "" },
+    expectedOutput: { type: String, maxlength: 10000, default: "" },
+    hidden: { type: Boolean, required: true }
+  },
+  { _id: false }
+);
+
 const problemSchema = new mongoose.Schema({
   _id: {
     type: String,
@@ -61,6 +70,15 @@ const problemSchema = new mongoose.Schema({
   examples: {
     type: [exampleSchema],
     default: []
+  },
+  testCases: {
+    type: [testCaseSchema],
+    default: [],
+    select: false,
+    validate: {
+      validator: (testCases) => Array.isArray(testCases) && testCases.length <= 100,
+      message: "At most 100 test cases are allowed"
+    }
   },
   difficulty: {
     type: String,

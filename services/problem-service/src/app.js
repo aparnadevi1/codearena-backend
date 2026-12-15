@@ -2,6 +2,7 @@ const express = require("express");
 const healthRoutes = require("./routes/health.routes");
 const readinessRoutes = require("./routes/readiness.routes");
 const problemRoutes = require("./routes/problem.routes");
+const { adminRouter, internalRouter } = require("./routes/judging.routes");
 
 const app = express();
 
@@ -9,6 +10,8 @@ app.use(express.json({ limit: "2mb" }));
 app.use("/health", healthRoutes);
 app.use("/ready", readinessRoutes);
 app.use("/api/v1/problems", problemRoutes);
+app.use("/api/v1/admin/problems", adminRouter);
+app.use("/internal/v1/problems", internalRouter);
 
 app.use((req, res) => {
   return res.status(404).json({

@@ -5,8 +5,9 @@
   "main": "services/problem-service/src/server.js",
   "private": true,
   "scripts": {
-    "start": "node services/problem-service/src/server.js",
-    "dev": "node --watch services/problem-service/src/server.js"
+    "start": "node --env-file-if-exists=.env services/problem-service/src/server.js",
+    "dev": "node --env-file-if-exists=.env --watch services/problem-service/src/server.js",
+    "test": "node --test tests/*.test.js"
   },
   "keywords": [],
   "author": "",

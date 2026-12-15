@@ -24,6 +24,10 @@ Problem data is stored in MongoDB and survives HTTP server restarts. The origina
 
 ## Run locally
 
+All problem POST/PATCH/DELETE endpoints now require `x-admin-key` matching `ADMIN_API_KEY`. Public GET endpoints remain anonymous. This is shared-key access control for local development and trusted backend callers, not a user login/role system. Never put either key in frontend code. Use different random secrets for admin and evaluator access. Protected routes return 503 if their key is not configured, and 401 for a missing or incorrect supplied key.
+
+`npm start` and `npm run dev` load an optional local `.env` file. Copy `.env.example` to `.env` only if one does not already exist, and fill in both secrets locally. Generate each secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Real `.env` files are ignored by Git; only the blank template is committed. Restart the server after changing keys.
+
 Requires Node.js and npm.
 
 MongoDB must be running before startup. The default connection is `mongodb://127.0.0.1:27018/codearena_learning`, using the local Docker MongoDB port. Set `MONGODB_URI` to override it. The HTTP server starts only after the initial database connection succeeds; a failed connection reports an error and sets a nonzero exit status.
@@ -64,6 +68,30 @@ For development, use `npm run dev` instead of `npm start`. Node's watch mode res
 POST accepts JSON such as `{"title":"Palindrome Check","difficulty":"Easy"}`. Title is required and limited to 200 characters after trimming. Difficulty defaults to Easy and must be Easy, Medium or Hard. The server generates the ID. Use the returned UUID to fetch, update or delete the problem. Created problems persist across server restarts.
 
 ## Request flow
+
+### Protected judging test cases
+
+Public examples are independent from judging cases. Judging cases are excluded from normal Mongoose queries and explicitly omitted from every public problem response, including write responses. Even cases with `hidden: false` are available only through protected judging endpoints. Public creation cannot set test cases.
+
+| Method | Endpoint | Access | Behavior |
+|---|---|---|---|
+| GET | /api/v1/admin/problems/:id/test-cases | x-admin-key | Read the ordered judging list |
+| PUT | /api/v1/admin/problems/:id/test-cases | x-admin-key | Replace the whole list; an empty list clears it |
+| GET | /internal/v1/problems/:id/judging | x-service-key matching EVALUATOR_API_KEY | Fetch judging data for a trusted evaluator |
+
+PUT accepts `{"testCases":[{"input":"2 3\n","expectedOutput":"5\n","hidden":true}]}`. At most 100 cases are allowed, with string input/expectedOutput up to 10,000 characters each and an explicit Boolean hidden flag. Empty input/output strings are valid. Whitespace and order are preserved exactly. Only these three fields are copied; unrelated properties are discarded. The 2 MiB request limit still applies independently, especially for Unicode or escaped JSON. Missing fields, invalid types and excessive counts return 400 before saving; a valid request for a missing problem returns 404. Judging responses use `Cache-Control: no-store`. No code is executed by this service.
+
+### Verification
+
+Run `npm test` for validation, schema and access-control checks. To also run real database integration checks in a uniquely named temporary database:
+
+```powershell
+$env:TEST_MONGODB_URI = "mongodb://127.0.0.1:27018"
+npm test
+Remove-Item Env:TEST_MONGODB_URI
+```
+
+Integration tests generate temporary keys in their own process, verify public data isolation, exact whitespace, replacement/clearing, reconnect persistence, authorization and oversized-request non-mutation. Only their uniquely named test database is dropped; the learning database is not modified. Without TEST_MONGODB_URI the integration test is explicitly skipped.
 
 JSON request bodies are limited to 2 MiB (2,097,152 bytes). Oversized bodies return HTTP 413 with a JSON error before controllers run. Field and example-count limits apply separately. Malformed JSON within the size limit returns HTTP 400.
 

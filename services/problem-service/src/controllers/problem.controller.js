@@ -1,4 +1,6 @@
 const { isValidTimeLimit, isValidMemoryLimit } = require("../validators/limits.validator");
+const { isValidLanguageConfigs } = require("../validators/languages.validator");
+const { defaultLanguageConfigs, copyLanguageConfigs } = require("../config/languages.config");
 const {
   isValidTitle,
   isValidDifficulty,
@@ -70,7 +72,8 @@ async function createProblem(req, res) {
     constraints = "",
     examples = [],
     timeLimitMs = 2000,
-    memoryLimitMb = 256
+    memoryLimitMb = 256,
+    languageConfigs = defaultLanguageConfigs()
   } = req.body || {};
 
   if (!isValidTitle(title)) {
@@ -137,6 +140,14 @@ async function createProblem(req, res) {
     });
   }
 
+  if (!isValidLanguageConfigs(languageConfigs)) {
+    return res.status(400).json({
+      success: false,
+      message: "Provide 1 to 3 unique python/cpp/java language configurations with string starterCode up to 20000 characters",
+      data: null
+    });
+  }
+
   const cleanedExamples = examples.map((example) => ({
     input: example.input,
     output: example.output,
@@ -152,7 +163,8 @@ async function createProblem(req, res) {
     constraints: constraints.trim(),
     examples: cleanedExamples,
     timeLimitMs,
-    memoryLimitMb
+    memoryLimitMb,
+    languageConfigs: copyLanguageConfigs(languageConfigs)
   });
 
   return res.status(201).json({

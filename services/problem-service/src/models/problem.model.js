@@ -1,5 +1,7 @@
 const mongoose = require("mongoose");
 const { randomUUID } = require("node:crypto");
+const { SUPPORTED_LANGUAGES, defaultLanguageConfigs } = require("../config/languages.config");
+const { isValidLanguageConfigs } = require("../validators/languages.validator");
 
 const exampleSchema = new mongoose.Schema(
   {
@@ -28,6 +30,14 @@ const testCaseSchema = new mongoose.Schema(
     input: { type: String, maxlength: 10000, default: "" },
     expectedOutput: { type: String, maxlength: 10000, default: "" },
     hidden: { type: Boolean, required: true }
+  },
+  { _id: false }
+);
+
+const languageConfigSchema = new mongoose.Schema(
+  {
+    language: { type: String, enum: SUPPORTED_LANGUAGES, required: true },
+    starterCode: { type: String, maxlength: 20000, default: "" }
   },
   { _id: false }
 );
@@ -78,6 +88,14 @@ const problemSchema = new mongoose.Schema({
     validate: {
       validator: (testCases) => Array.isArray(testCases) && testCases.length <= 100,
       message: "At most 100 test cases are allowed"
+    }
+  },
+  languageConfigs: {
+    type: [languageConfigSchema],
+    default: defaultLanguageConfigs,
+    validate: {
+      validator: isValidLanguageConfigs,
+      message: "Provide 1 to 3 unique python/cpp/java language configurations with string starterCode up to 20000 characters"
     }
   },
   timeLimitMs: {

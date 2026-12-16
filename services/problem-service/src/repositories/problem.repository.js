@@ -1,4 +1,5 @@
 const Problem = require("../models/problem.model");
+const { defaultLanguageConfigs, copyLanguageConfigs } = require("../config/languages.config");
 
 function toProblem(document) {
   return {
@@ -11,6 +12,7 @@ function toProblem(document) {
     constraints: document.constraints ?? "",
     timeLimitMs: document.timeLimitMs ?? 2000,
     memoryLimitMb: document.memoryLimitMb ?? 256,
+    languageConfigs: copyLanguageConfigs(document.languageConfigs ?? defaultLanguageConfigs()),
     examples: (document.examples ?? []).map((example) => ({
       input: example.input,
       output: example.output,
@@ -39,7 +41,8 @@ async function insertProblem({
   constraints,
   examples,
   timeLimitMs,
-  memoryLimitMb
+  memoryLimitMb,
+  languageConfigs
 }) {
   const document = await Problem.create({
     title,
@@ -50,7 +53,8 @@ async function insertProblem({
     constraints,
     examples,
     timeLimitMs,
-    memoryLimitMb
+    memoryLimitMb,
+    languageConfigs
   });
 
   return toProblem(document);
@@ -126,6 +130,16 @@ async function updateProblemLimits(id, { timeLimitMs, memoryLimitMb }) {
   return document ? toProblem(document) : undefined;
 }
 
+async function updateProblemLanguages(id, languageConfigs) {
+  const document = await Problem.findByIdAndUpdate(
+    id,
+    { $set: { languageConfigs } },
+    { returnDocument: "after", runValidators: true }
+  );
+
+  return document ? toProblem(document) : undefined;
+}
+
 async function removeProblemById(id) {
   const result = await Problem.deleteOne({ _id: id });
   return result.deletedCount === 1;
@@ -142,5 +156,6 @@ module.exports = {
   updateProblemConstraints,
   updateProblemExamples,
   removeProblemById,
-  updateProblemLimits
+  updateProblemLimits,
+  updateProblemLanguages
 };

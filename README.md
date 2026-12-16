@@ -69,6 +69,12 @@ POST accepts JSON such as `{"title":"Palindrome Check","difficulty":"Easy"}`. Ti
 
 ## Request flow
 
+### Supported languages and starter code
+
+Creation accepts `languageConfigs`, an ordered list of 1–3 unique entries with `language` set to `python`, `cpp` or `java` and a string `starterCode` of at most 20,000 JavaScript string units. Starter code is optional only at the list level: omitting the entire list defaults to all three languages with empty code; each explicitly supplied entry requires string starterCode (an empty string is valid). Code whitespace is preserved exactly, and only language/starterCode are copied. Unsupported or duplicate identifiers, missing fields, invalid types and excessive lengths return 400 before saving.
+
+Admin-only PUT `/api/v1/problems/:id/languages` replaces the entire list and requires at least one language; omission and an empty list are invalid. All other fields, limits and judging cases are preserved. Public problem responses and protected judging data include language configurations; older records receive the same three-language default in responses. The evaluator must independently check the selected language and provide the compiler/runtime. This service stores metadata and starter text; it neither executes nor verifies the code, and the identifiers do not pin runtime versions.
+
 ### Execution limits
 
 Problem creation accepts `timeLimitMs` (integer 100–10000, default 2000) and `memoryLimitMb` (integer 16–1024, default 256). Strings, nulls, decimals and values outside these ranges return 400 before saving. Limits appear in public problem responses and protected judging data; older records receive the same response defaults without a database migration.

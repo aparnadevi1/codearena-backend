@@ -113,7 +113,10 @@ test("MongoDB integration: limit creation, protected editing, judging data and p
     assert.deepEqual(persisted, updated);
     const judging = await request(`/internal/v1/problems/${problem.id}/judging`, "GET", undefined, evaluator);
     assert.equal(judging.status, 200);
-    assert.deepEqual((await judging.json()).data, { problemId: problem.id, timeLimitMs: 4000, memoryLimitMb: 512, testCases: cases });
+    assert.deepEqual((await judging.json()).data, {
+      problemId: problem.id, timeLimitMs: 4000, memoryLimitMb: 512,
+      languageConfigs: problem.languageConfigs, testCases: cases
+    });
     const listing = (await (await request("/api/v1/problems")).json()).data;
     assert.deepEqual(listing.find((item) => item.id === problem.id), updated);
     const titleEdit = await request(`/api/v1/problems/${problem.id}`, "PATCH", { title: "New title" }, admin);

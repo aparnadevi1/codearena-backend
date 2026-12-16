@@ -99,7 +99,8 @@ test("MongoDB integration: protected cases, public isolation and persistence", {
     const updated = await request(casesPath, "PUT", { testCases: cases.map((item) => ({ ...item, unwanted: "discard" })) }, admin);
     assert.equal(updated.status, 200);
     assert.deepEqual((await updated.json()).data, {
-      problemId: problem.id, timeLimitMs: 2000, memoryLimitMb: 256, testCases: cases
+      problemId: problem.id, timeLimitMs: 2000, memoryLimitMb: 256,
+      languageConfigs: problem.languageConfigs, testCases: cases
     });
     const adminRead = await request(casesPath, "GET", undefined, admin);
     assert.equal(adminRead.status, 200);

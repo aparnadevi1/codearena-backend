@@ -1,10 +1,12 @@
 const Problem = require("../models/problem.model");
+const { defaultLanguageConfigs, copyLanguageConfigs } = require("../config/languages.config");
 
 function toJudgingData(document) {
   return {
     problemId: document._id,
     timeLimitMs: document.timeLimitMs ?? 2000,
     memoryLimitMb: document.memoryLimitMb ?? 256,
+    languageConfigs: copyLanguageConfigs(document.languageConfigs ?? defaultLanguageConfigs()),
     testCases: (document.testCases ?? []).map((testCase) => ({
       input: testCase.input,
       expectedOutput: testCase.expectedOutput,

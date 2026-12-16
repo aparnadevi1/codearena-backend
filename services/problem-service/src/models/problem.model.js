@@ -80,6 +80,28 @@ const problemSchema = new mongoose.Schema({
       message: "At most 100 test cases are allowed"
     }
   },
+  timeLimitMs: {
+    type: Number,
+    default: 2000,
+    min: 100,
+    max: 10000,
+    required: true,
+    validate: {
+      validator: Number.isInteger,
+      message: "Time limit must be an integer"
+    }
+  },
+  memoryLimitMb: {
+    type: Number,
+    default: 256,
+    min: 16,
+    max: 1024,
+    required: true,
+    validate: {
+      validator: Number.isInteger,
+      message: "Memory limit must be an integer"
+    }
+  },
   difficulty: {
     type: String,
     enum: ["Easy", "Medium", "Hard"],

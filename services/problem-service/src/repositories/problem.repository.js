@@ -9,6 +9,8 @@ function toProblem(document) {
     inputFormat: document.inputFormat ?? "",
     outputFormat: document.outputFormat ?? "",
     constraints: document.constraints ?? "",
+    timeLimitMs: document.timeLimitMs ?? 2000,
+    memoryLimitMb: document.memoryLimitMb ?? 256,
     examples: (document.examples ?? []).map((example) => ({
       input: example.input,
       output: example.output,
@@ -35,7 +37,9 @@ async function insertProblem({
   inputFormat,
   outputFormat,
   constraints,
-  examples
+  examples,
+  timeLimitMs,
+  memoryLimitMb
 }) {
   const document = await Problem.create({
     title,
@@ -44,7 +48,9 @@ async function insertProblem({
     inputFormat,
     outputFormat,
     constraints,
-    examples
+    examples,
+    timeLimitMs,
+    memoryLimitMb
   });
 
   return toProblem(document);
@@ -110,6 +116,16 @@ async function updateProblemExamples(id, examples) {
   return document ? toProblem(document) : undefined;
 }
 
+async function updateProblemLimits(id, { timeLimitMs, memoryLimitMb }) {
+  const document = await Problem.findByIdAndUpdate(
+    id,
+    { $set: { timeLimitMs, memoryLimitMb } },
+    { returnDocument: "after", runValidators: true }
+  );
+
+  return document ? toProblem(document) : undefined;
+}
+
 async function removeProblemById(id) {
   const result = await Problem.deleteOne({ _id: id });
   return result.deletedCount === 1;
@@ -125,5 +141,6 @@ module.exports = {
   updateProblemOutputFormat,
   updateProblemConstraints,
   updateProblemExamples,
-  removeProblemById
+  removeProblemById,
+  updateProblemLimits
 };

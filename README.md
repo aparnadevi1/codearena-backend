@@ -69,6 +69,12 @@ POST accepts JSON such as `{"title":"Palindrome Check","difficulty":"Easy"}`. Ti
 
 ## Request flow
 
+### Execution limits
+
+Problem creation accepts `timeLimitMs` (integer 100–10000, default 2000) and `memoryLimitMb` (integer 16–1024, default 256). Strings, nulls, decimals and values outside these ranges return 400 before saving. Limits appear in public problem responses and protected judging data; older records receive the same response defaults without a database migration.
+
+Admin-only PATCH `/api/v1/problems/:id/limits` requires both numeric fields and changes only those fields. It returns 200 on success, 400 for invalid/missing values, 401 without a valid admin key and 404 for a valid request targeting a missing problem. Test cases and all other problem fields are preserved. Limits are metadata in this service: the evaluator must enforce them during execution; storing the values does not itself stop programs.
+
 ### Protected judging test cases
 
 Public examples are independent from judging cases. Judging cases are excluded from normal Mongoose queries and explicitly omitted from every public problem response, including write responses. Even cases with `hidden: false` are available only through protected judging endpoints. Public creation cannot set test cases.

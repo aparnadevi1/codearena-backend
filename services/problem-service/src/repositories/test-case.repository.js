@@ -3,6 +3,8 @@ const Problem = require("../models/problem.model");
 function toJudgingData(document) {
   return {
     problemId: document._id,
+    timeLimitMs: document.timeLimitMs ?? 2000,
+    memoryLimitMb: document.memoryLimitMb ?? 256,
     testCases: (document.testCases ?? []).map((testCase) => ({
       input: testCase.input,
       expectedOutput: testCase.expectedOutput,

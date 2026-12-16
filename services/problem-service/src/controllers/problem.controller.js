@@ -1,3 +1,4 @@
+const { isValidTimeLimit, isValidMemoryLimit } = require("../validators/limits.validator");
 const {
   isValidTitle,
   isValidDifficulty,
@@ -67,7 +68,9 @@ async function createProblem(req, res) {
     inputFormat = "",
     outputFormat = "",
     constraints = "",
-    examples = []
+    examples = [],
+    timeLimitMs = 2000,
+    memoryLimitMb = 256
   } = req.body || {};
 
   if (!isValidTitle(title)) {
@@ -126,6 +129,14 @@ async function createProblem(req, res) {
     });
   }
 
+  if (!isValidTimeLimit(timeLimitMs) || !isValidMemoryLimit(memoryLimitMb)) {
+    return res.status(400).json({
+      success: false,
+      message: "Time limit must be an integer from 100 to 10000 ms; memory limit must be an integer from 16 to 1024 MB",
+      data: null
+    });
+  }
+
   const cleanedExamples = examples.map((example) => ({
     input: example.input,
     output: example.output,
@@ -139,7 +150,9 @@ async function createProblem(req, res) {
     inputFormat: inputFormat.trim(),
     outputFormat: outputFormat.trim(),
     constraints: constraints.trim(),
-    examples: cleanedExamples
+    examples: cleanedExamples,
+    timeLimitMs,
+    memoryLimitMb
   });
 
   return res.status(201).json({

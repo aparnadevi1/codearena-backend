@@ -20,7 +20,7 @@ An incremental implementation of the CodeArena backend, starting with the proble
 - Create and edit optional descriptions with trimming and a 20,000-character limit; multiline text is preserved.
 - Delete a problem by ID, returning HTTP 204 with no response body, or HTTP 404 when it is missing.
 
-Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty. Authentication, evaluation, queues and the frontend are later stages.
+Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty until you create problems or run the optional seed command. Full user authentication, evaluation, queues and the frontend are later stages.
 
 ## Run locally
 
@@ -68,6 +68,14 @@ For development, use `npm run dev` instead of `npm start`. Node's watch mode res
 POST accepts JSON such as `{"title":"Palindrome Check","difficulty":"Easy"}`. Title is required and limited to 200 characters after trimming. Difficulty defaults to Easy and must be Easy, Medium or Hard. The server generates the ID. Use the returned UUID to fetch, update or delete the problem. Created problems persist across server restarts.
 
 ## Request flow
+
+### Optional sample data
+
+With MongoDB running, execute `npm run seed` from the repository root. The command loads the optional local `.env`, connects to the configured MONGODB_URI (default learning database), validates both samples and inserts missing samples only. It prints inserted/preserved counts and closes the connection. It is a trusted local maintenance script with direct database access, not an HTTP endpoint, so it does not require an admin API key.
+
+The samples are Sum Two Integers (`11111111-1111-4111-8111-111111111111`) and Reverse a String (`22222222-2222-4222-8222-222222222222`). Both include descriptions, formats, constraints, public examples, judging cases, execution limits and starter skeletons for Python/C++/Java. Starter skeletons contain TODOs and are not solutions. Sample judging data is intentionally present in this public source repository; hidden flags demonstrate API isolation rather than secrecy from readers of these fixtures.
+
+The seed uses `$setOnInsert` with stable UUIDs. Running it again does not overwrite any existing document, including edited or empty test-case lists. Existing problems with other IDs are untouched, even if they have the same title. If you delete one of these fixed-ID samples, the next seed recreates only that missing sample. There is no reset/delete command and no automatic migration of prior sample versions. The two writes are not a multi-document transaction; rerunning after a partial failure fills missing samples while preserving existing ones. The command uses the configured database, so verify the intended local MONGODB_URI before running it.
 
 ### Pagination and title search
 

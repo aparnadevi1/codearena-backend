@@ -1,6 +1,7 @@
 const { isValidTimeLimit, isValidMemoryLimit } = require("../validators/limits.validator");
 const { isValidLanguageConfigs } = require("../validators/languages.validator");
 const { parseListQuery } = require("../validators/list-query.validator");
+const { isValidTag, isValidTags } = require("../validators/tags.validator");
 const { defaultLanguageConfigs, copyLanguageConfigs } = require("../config/languages.config");
 const {
   isValidTitle,
@@ -26,6 +27,11 @@ const {
 
 async function getProblems(req, res) {
   const difficulty = req.query.difficulty;
+  const tag = req.query.tag;
+
+  if (tag !== undefined && !isValidTag(tag)) {
+    return res.status(400).json({ success: false, message: "Tag must be a lowercase alphanumeric slug of 1 to 30 characters", data: null });
+  }
 
   if (difficulty !== undefined && !isValidDifficulty(difficulty)) {
     return res.status(400).json({
@@ -45,7 +51,7 @@ async function getProblems(req, res) {
     });
   }
 
-  const result = await listProblems({ ...options, difficulty });
+  const result = await listProblems({ ...options, difficulty, tag });
 
   return res.status(200).json({
     success: true,
@@ -83,6 +89,7 @@ async function createProblem(req, res) {
     outputFormat = "",
     constraints = "",
     examples = [],
+    tags = [],
     timeLimitMs = 2000,
     memoryLimitMb = 256,
     languageConfigs = defaultLanguageConfigs()
@@ -166,6 +173,14 @@ async function createProblem(req, res) {
     explanation: (example.explanation ?? "").trim()
   }));
 
+  if (!isValidTags(tags)) {
+    return res.status(400).json({
+      success: false,
+      message: "Provide at most 10 unique lowercase alphanumeric tags, separated internally by single hyphens, up to 30 characters each",
+      data: null
+    });
+  }
+
   const problem = await addProblem({
     title: title.trim(),
     difficulty,
@@ -174,6 +189,7 @@ async function createProblem(req, res) {
     outputFormat: outputFormat.trim(),
     constraints: constraints.trim(),
     examples: cleanedExamples,
+    tags: [...tags],
     timeLimitMs,
     memoryLimitMb,
     languageConfigs: copyLanguageConfigs(languageConfigs)

@@ -7,6 +7,7 @@ function toProblem(document) {
     id: document._id,
     title: document.title,
     difficulty: document.difficulty,
+    tags: [...(document.tags ?? [])],
     description: document.description ?? "",
     inputFormat: document.inputFormat ?? "",
     outputFormat: document.outputFormat ?? "",
@@ -27,8 +28,12 @@ async function findProblemById(id) {
   return document ? toProblem(document) : undefined;
 }
 
-async function findProblems({ difficulty, search = "", page = 1, limit = 20 } = {}) {
+async function findProblems({ difficulty, tag, search = "", page = 1, limit = 20 } = {}) {
   const filter = difficulty === undefined ? {} : { difficulty };
+
+  if (tag !== undefined) {
+    filter.tags = tag;
+  }
 
   if (search) {
     filter.title = new RegExp(escapeSearchText(search), "i");
@@ -51,6 +56,7 @@ async function insertProblem({
   outputFormat,
   constraints,
   examples,
+  tags,
   timeLimitMs,
   memoryLimitMb,
   languageConfigs
@@ -63,6 +69,7 @@ async function insertProblem({
     outputFormat,
     constraints,
     examples,
+    tags,
     timeLimitMs,
     memoryLimitMb,
     languageConfigs
@@ -166,6 +173,16 @@ async function updateProblemDifficulty(id, difficulty) {
   return document ? toProblem(document) : undefined;
 }
 
+async function updateProblemTags(id, tags) {
+  const document = await Problem.findByIdAndUpdate(
+    id,
+    { $set: { tags } },
+    { returnDocument: "after", runValidators: true }
+  );
+
+  return document ? toProblem(document) : undefined;
+}
+
 module.exports = {
   findProblemById,
   findProblems,
@@ -179,5 +196,6 @@ module.exports = {
   removeProblemById,
   updateProblemLimits,
   updateProblemLanguages,
-  updateProblemDifficulty
+  updateProblemDifficulty,
+  updateProblemTags
 };

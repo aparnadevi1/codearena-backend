@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const { randomUUID } = require("node:crypto");
 const { SUPPORTED_LANGUAGES, defaultLanguageConfigs } = require("../config/languages.config");
 const { isValidLanguageConfigs } = require("../validators/languages.validator");
+const { isValidTags } = require("../validators/tags.validator");
 
 const exampleSchema = new mongoose.Schema(
   {
@@ -80,6 +81,15 @@ const problemSchema = new mongoose.Schema({
   examples: {
     type: [exampleSchema],
     default: []
+  },
+  tags: {
+    type: [{ type: String, cast: false }],
+    castNonArrays: false,
+    default: [],
+    validate: {
+      validator: isValidTags,
+      message: "Provide at most 10 unique lowercase alphanumeric tags, separated internally by single hyphens, up to 30 characters each"
+    }
   },
   testCases: {
     type: [testCaseSchema],

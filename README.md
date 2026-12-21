@@ -14,6 +14,7 @@ An incremental implementation of the CodeArena backend, starting with the proble
 - Unexpected errors are logged in the server terminal and return a general JSON HTTP 500 response when response headers have not been sent.
 - List stored problems with bounded pagination and literal, case-insensitive title search.
 - Filter the problem list by Easy, Medium or Hard difficulty.
+- Create/edit unique topic tags and combine exact tag filtering with difficulty, title search and pagination.
 - Fetch a stored problem by ID, returning HTTP 404 when it is missing.
 - Create a persistent problem with a validated title and difficulty.
 - Update an existing problem's title while preserving its ID and difficulty.
@@ -63,6 +64,7 @@ For development, use `npm run dev` instead of `npm start`. Node's watch mode res
 | PATCH | /api/v1/problems/:id/output-format | Update or clear output instructions; HTTP 200, 400 for invalid input, or 404 for a missing problem |
 | PATCH | /api/v1/problems/:id/constraints | Update or clear constraints; HTTP 200, 400 for invalid input, or 404 for a missing problem |
 | PATCH | /api/v1/problems/:id/examples | Replace the ordered public examples list; HTTP 200, 400 for invalid input, or 404 for a missing problem |
+| PATCH | /api/v1/problems/:id/tags | Replace or clear tags; admin key required; HTTP 200, 400 or 404 |
 | DELETE | /api/v1/problems/:id | Delete a problem; HTTP 204 with an empty body, or 404 for a missing problem |
 
 POST accepts JSON such as `{"title":"Palindrome Check","difficulty":"Easy"}`. Title is required and limited to 200 characters after trimming. Difficulty defaults to Easy and must be Easy, Medium or Hard. The server generates the ID. Use the returned UUID to fetch, update or delete the problem. Created problems persist across server restarts.
@@ -108,6 +110,14 @@ Public examples are independent from judging cases. Judging cases are excluded f
 | GET | /internal/v1/problems/:id/judging | x-service-key matching EVALUATOR_API_KEY | Fetch judging data for a trusted evaluator |
 
 PUT accepts `{"testCases":[{"input":"2 3\n","expectedOutput":"5\n","hidden":true}]}`. At most 100 cases are allowed, with string input/expectedOutput up to 10,000 characters each and an explicit Boolean hidden flag. Empty input/output strings are valid. Whitespace and order are preserved exactly. Only these three fields are copied; unrelated properties are discarded. The 2 MiB request limit still applies independently, especially for Unicode or escaped JSON. Missing fields, invalid types and excessive counts return 400 before saving; a valid request for a missing problem returns 404. Judging responses use `Cache-Control: no-store`. No code is executed by this service.
+
+### Topic tags
+
+POST accepts optional `tags`, defaulting to `[]`. All public problem responses include the list, with an empty-list fallback for older records. Provide at most 10 unique strings of 1–30 ASCII characters each: lowercase letters and digits, with optional single hyphens between groups (`arrays`, `2d-arrays`, `dynamic-programming`). Order is preserved. Uppercase, whitespace, empty strings, duplicate tags, invalid types and excessive lengths/counts return 400 before saving. Values are not automatically trimmed or lowercased.
+
+Admin-only PATCH `/api/v1/problems/:id/tags` accepts `{"tags":["arrays","math"]}` and replaces the entire list. `{"tags":[]}` clears it; omission is invalid. Other fields, including judging cases, are preserved and unrelated request properties are ignored. A valid request for a missing ID returns 404; invalid input returns 400 before lookup. Success returns 200 with the updated public problem. Schema validation also rejects invalid tag lists during database writes.
+
+GET `/api/v1/problems?tag=arrays&difficulty=Easy&search=sum&page=1&limit=10` combines all filters. `tag` must be one valid slug, matched exactly against an array member. Omit it to include all tags; empty, repeated or invalid values return 400. Counts and pages apply to the combined filter. A valid unknown tag returns 200 with an empty list. Existing untagged records remain visible in unfiltered listing. Tags classify problems and do not control execution or expose judging data. No new database index is introduced in this learning checkpoint; large catalogs may need an index based on observed query patterns.
 
 ### Difficulty editing
 

@@ -156,6 +156,16 @@ async function removeProblemById(id) {
   return result.deletedCount === 1;
 }
 
+async function updateProblemDifficulty(id, difficulty) {
+  const document = await Problem.findByIdAndUpdate(
+    id,
+    { $set: { difficulty } },
+    { returnDocument: "after", runValidators: true }
+  );
+
+  return document ? toProblem(document) : undefined;
+}
+
 module.exports = {
   findProblemById,
   findProblems,
@@ -168,5 +178,6 @@ module.exports = {
   updateProblemExamples,
   removeProblemById,
   updateProblemLimits,
-  updateProblemLanguages
+  updateProblemLanguages,
+  updateProblemDifficulty
 };

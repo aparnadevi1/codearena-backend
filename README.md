@@ -109,6 +109,10 @@ Public examples are independent from judging cases. Judging cases are excluded f
 
 PUT accepts `{"testCases":[{"input":"2 3\n","expectedOutput":"5\n","hidden":true}]}`. At most 100 cases are allowed, with string input/expectedOutput up to 10,000 characters each and an explicit Boolean hidden flag. Empty input/output strings are valid. Whitespace and order are preserved exactly. Only these three fields are copied; unrelated properties are discarded. The 2 MiB request limit still applies independently, especially for Unicode or escaped JSON. Missing fields, invalid types and excessive counts return 400 before saving; a valid request for a missing problem returns 404. Judging responses use `Cache-Control: no-store`. No code is executed by this service.
 
+### Difficulty editing
+
+Admin-only PATCH `/api/v1/problems/:id/difficulty` accepts `{"difficulty":"Hard"}`. The field is required and must be exactly `Easy`, `Medium` or `Hard`; omitted, null, non-string and other values return 400 before database access. A valid request for a missing ID returns 404. Success returns 200 with the updated public problem; repeating the same difficulty is valid. Only difficulty changes: unrelated request fields are ignored, and judging cases remain private and unchanged. MongoDB update validators also enforce the schema enum. Existing difficulty filtering immediately reflects the change, and updates persist across restarts.
+
 ### Verification
 
 Run `npm test` for validation, schema and access-control checks. To also run real database integration checks in a uniquely named temporary database:

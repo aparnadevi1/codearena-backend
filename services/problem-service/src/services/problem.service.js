@@ -17,8 +17,14 @@ async function getProblemById(id) {
   return await findProblemById(id);
 }
 
-async function listProblems(difficulty) {
-  return await findProblems(difficulty);
+async function listProblems(options = {}) {
+  const { page = 1, limit = 20 } = options;
+  const { problems, total } = await findProblems(options);
+
+  return {
+    data: problems,
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) }
+  };
 }
 
 async function addProblem(problemData) {

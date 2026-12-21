@@ -12,7 +12,7 @@ An incremental implementation of the CodeArena backend, starting with the proble
 - Readiness endpoint reports HTTP 200 when Mongoose is connected, or HTTP 503 otherwise. It checks known connection state rather than performing a database ping.
 - JSON responses for unknown routes (HTTP 404) and malformed JSON request bodies (HTTP 400).
 - Unexpected errors are logged in the server terminal and return a general JSON HTTP 500 response when response headers have not been sent.
-- List stored problems.
+- List stored problems with bounded pagination and literal, case-insensitive title search.
 - Filter the problem list by Easy, Medium or Hard difficulty.
 - Fetch a stored problem by ID, returning HTTP 404 when it is missing.
 - Create a persistent problem with a validated title and difficulty.
@@ -52,7 +52,7 @@ For development, use `npm run dev` instead of `npm start`. Node's watch mode res
 |---|---|---|
 | GET | /health | Service health response |
 | GET | /ready | HTTP 200 when the database is connected; HTTP 503 otherwise |
-| GET | /api/v1/problems | Sample problem list |
+| GET | /api/v1/problems | First page of stored problems (20 by default), with pagination metadata |
 | GET | /api/v1/problems?difficulty=Easy | Problems matching the requested difficulty |
 | GET | /api/v1/problems/:id | Stored problem with that UUID, or HTTP 404 |
 | GET | /api/v1/problems/999 | HTTP 404, Problem not found |
@@ -68,6 +68,14 @@ For development, use `npm run dev` instead of `npm start`. Node's watch mode res
 POST accepts JSON such as `{"title":"Palindrome Check","difficulty":"Easy"}`. Title is required and limited to 200 characters after trimming. Difficulty defaults to Easy and must be Easy, Medium or Hard. The server generates the ID. Use the returned UUID to fetch, update or delete the problem. Created problems persist across server restarts.
 
 ## Request flow
+
+### Pagination and title search
+
+GET `/api/v1/problems?page=2&limit=10&search=sum&difficulty=Easy` combines pagination, optional title substring search and the existing difficulty filter. Defaults are page 1 and limit 20; page must be 1–10000 and limit 1–100, supplied as positive decimal integer strings. Empty, negative, fractional, repeated or out-of-range pagination values return 400. Search must be a single string of at most 100 JavaScript string units after trimming; empty search means no title filter. Repeated search/difficulty values are rejected. Regex metacharacters are escaped, so searches such as `a+b` and `.*` match literal text. Only title is searched.
+
+Responses keep the `data` array and add `pagination: { page, limit, total, totalPages }`. Total counts matching documents, not all stored problems. No matches return HTTP 200, `data: []`, total 0 and totalPages 0. A page beyond available results returns an empty list while retaining the matching total. Results sort by ascending unique `_id` for deterministic ordering; this is not chronological order. Unlike previous unbounded listing, an omitted page/limit now returns at most 20 problems. Callers must request later pages to browse everything.
+
+The page query and count run concurrently with the same filter, without a database snapshot transaction; concurrent writes can change totals or shift page boundaries between requests. This offset approach and unanchored title search suit the learning dataset, and do not promise efficient deep pagination or indexed full-text search for large production datasets. Public mapping continues to exclude all judging cases.
 
 ### Supported languages and starter code
 

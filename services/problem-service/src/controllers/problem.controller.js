@@ -1,5 +1,6 @@
 const { isValidTimeLimit, isValidMemoryLimit } = require("../validators/limits.validator");
 const { isValidLanguageConfigs } = require("../validators/languages.validator");
+const { parseListQuery } = require("../validators/list-query.validator");
 const { defaultLanguageConfigs, copyLanguageConfigs } = require("../config/languages.config");
 const {
   isValidTitle,
@@ -34,12 +35,23 @@ async function getProblems(req, res) {
     });
   }
 
-  const result = await listProblems(difficulty);
+  const options = parseListQuery(req.query);
+
+  if (!options) {
+    return res.status(400).json({
+      success: false,
+      message: "Page must be an integer from 1 to 10000; limit from 1 to 100; search must be text of at most 100 characters",
+      data: null
+    });
+  }
+
+  const result = await listProblems({ ...options, difficulty });
 
   return res.status(200).json({
     success: true,
     message: "Problems fetched successfully",
-    data: result
+    data: result.data,
+    pagination: result.pagination
   });
 }
 

@@ -1,5 +1,6 @@
 const Problem = require("../models/problem.model");
 const { defaultLanguageConfigs, copyLanguageConfigs } = require("../config/languages.config");
+const { escapeSearchText } = require("../validators/list-query.validator");
 
 function toProblem(document) {
   return {
@@ -26,10 +27,20 @@ async function findProblemById(id) {
   return document ? toProblem(document) : undefined;
 }
 
-async function findProblems(difficulty) {
+async function findProblems({ difficulty, search = "", page = 1, limit = 20 } = {}) {
   const filter = difficulty === undefined ? {} : { difficulty };
-  const documents = await Problem.find(filter);
-  return documents.map(toProblem);
+
+  if (search) {
+    filter.title = new RegExp(escapeSearchText(search), "i");
+  }
+
+  const skip = (page - 1) * limit;
+  const [documents, total] = await Promise.all([
+    Problem.find(filter).sort({ _id: 1 }).skip(skip).limit(limit),
+    Problem.countDocuments(filter)
+  ]);
+
+  return { problems: documents.map(toProblem), total };
 }
 
 async function insertProblem({

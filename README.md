@@ -125,6 +125,10 @@ Admin-only PATCH `/api/v1/problems/:id/difficulty` accepts `{"difficulty":"Hard"
 
 ### Verification
 
+GitHub Actions runs the `Problem service CI` workflow on pushes, pull requests and manual dispatches. It checks out the source, sets up Node.js 22, installs dependencies with `npm ci` and runs `npm test`. A fresh MongoDB 7 service container must pass its health check before steps begin. `TEST_MONGODB_URI` is set in the job so real integration tests run rather than being skipped. Tests generate temporary keys themselves; no repository secrets or local `.env` are needed. This workflow validates the problem service; it does not deploy the application.
+
+See the repository's [Actions page](https://github.com/aparnadevi1/codearena-backend/actions) for run results and step logs. Jobs have a 10-minute timeout, and a newer run for the same ref cancels the older run. The token has read-only repository contents access, checkout does not persist Git credentials, and checkout/setup-node use verified release commit pins. The npm download cache is keyed from `package-lock.json`; dependencies are still installed fresh. CI uses MongoDB port 27017 inside the runner; local verification below continues using laptop port 27018. Making this check mandatory for merges requires a separate branch protection/ruleset configuration.
+
 Run `npm test` for validation, schema and access-control checks. To also run real database integration checks in a uniquely named temporary database:
 
 ```powershell

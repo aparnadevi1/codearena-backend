@@ -5,10 +5,17 @@ const { connectDatabase } = require("./config/database");
 const { getProblemServiceConfig } = require("./config/problem-service.config");
 const { connectQueue, closeQueue } = require("./queues/submission.queue");
 const { getQueueConfig } = require("./config/queue.config");
+const { startResultWorker } = require("./workers/result.worker");
+let resultRuntime;
 
 async function closeDependencies() {
+  const active = resultRuntime;
+  resultRuntime = undefined;
+  // Drain result writes before disconnecting MongoDB.
+  let workerError;
+  try { if (active) await active.close(); } catch (error) { workerError = error; }
   const results = await Promise.allSettled([closeQueue(), mongoose.disconnect()]);
-  if (results.some((result) => result.status === "rejected")) throw new Error("Submission dependency cleanup failed");
+  if (workerError || results.some((result) => result.status === "rejected")) throw new Error("Submission dependency cleanup failed");
 }
 
 async function startServer({ port = PORT, shutdownTimeoutMs = 10000 } = {}) {
@@ -17,6 +24,8 @@ async function startServer({ port = PORT, shutdownTimeoutMs = 10000 } = {}) {
   await connectDatabase();
   try {
     await connectQueue();
+    resultRuntime = await startResultWorker();
+    app.locals.resultReady = resultRuntime.isReady;
   } catch (error) {
     await closeDependencies();
     throw error;
@@ -70,6 +79,7 @@ async function startServer({ port = PORT, shutdownTimeoutMs = 10000 } = {}) {
 
   process.on("SIGINT", onInterrupt);
   process.on("SIGTERM", onTerminate);
+  resultRuntime.running.catch(() => { process.exitCode = 1; shutdown("Result worker failure"); });
   server.once("error", async (error) => {
     removeSignalHandlers();
     console.error("Submission HTTP server failed:", error.message);

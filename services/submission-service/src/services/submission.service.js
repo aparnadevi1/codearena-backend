@@ -35,7 +35,7 @@ async function addSubmission(input) {
 async function queueSubmissionById(id) {
   const stored = await findSubmissionForQueue(id);
   if (!stored) return undefined;
-  if (stored.metadata.status === "QUEUED") return stored.metadata;
+  if (stored.metadata.status !== "PENDING") return stored.metadata;
   await validateProblem(stored.payload);
   return await dispatchStoredSubmission(stored);
 }

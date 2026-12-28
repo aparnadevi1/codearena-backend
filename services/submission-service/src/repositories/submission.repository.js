@@ -1,4 +1,5 @@
 const Submission = require("../models/submission.model");
+const { parseResult } = require("../../../../shared/validators/execution-result.validator");
 
 function toSubmission(document) {
   return {
@@ -7,7 +8,8 @@ function toSubmission(document) {
     language: document.language,
     status: document.status,
     createdAt: document.createdAt.toISOString(),
-    updatedAt: document.updatedAt.toISOString()
+    updatedAt: document.updatedAt.toISOString(),
+    ...(document.result ? { result: parseResult(document.result.toObject()), completedAt: document.completedAt.toISOString() } : {})
   };
 }
 
@@ -38,4 +40,17 @@ async function markSubmissionQueued(id) {
   return document ? toSubmission(document) : await findSubmissionById(id);
 }
 
-module.exports = { insertSubmission, findSubmissionById, findSubmissionForQueue, markSubmissionQueued };
+async function saveExecutionResult({ submissionId, problemId, language, result }) {
+  result = parseResult(result);
+  if (!result) throw new Error("Invalid submission result");
+  const document = await Submission.findOneAndUpdate(
+    { _id: submissionId, problemId, language, status: { $in: ["PENDING", "QUEUED"] } },
+    { $set: { status: result.verdict, result, completedAt: new Date() } },
+    { returnDocument: "after", runValidators: true }
+  );
+  if (document) return "SAVED";
+  const existing = await Submission.findById(submissionId);
+  if (!existing || existing.problemId !== problemId || existing.language !== language) return "MISMATCH";
+  return JSON.stringify(parseResult(existing.result?.toObject())) === JSON.stringify(result) ? "DUPLICATE" : "CONFLICT";
+}
+module.exports = { insertSubmission, findSubmissionById, findSubmissionForQueue, markSubmissionQueued, saveExecutionResult };

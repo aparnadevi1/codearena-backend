@@ -1,4 +1,4 @@
-name: Problem service CI
+name: Backend CI
 
 on:
   push:

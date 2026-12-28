@@ -1,6 +1,6 @@
 # CodeArena Backend
 
-An incremental implementation of the CodeArena backend, starting with the problem service.
+An incremental implementation of the CodeArena backend, with a persistent problem service and an initial submission-service HTTP foundation.
 
 ## Current implementation
 
@@ -24,6 +24,16 @@ An incremental implementation of the CodeArena backend, starting with the proble
 Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty until you create problems or run the optional seed command. Full user authentication, evaluation, queues and the frontend are later stages.
 
 ## Run locally
+
+### Submission service foundation
+
+Run `npm run start:submission` in a second terminal (or `npm run dev:submission` for automatic restarting). This independent Express process defaults to `http://127.0.0.1:4102`, using `SUBMISSION_PORT` from the optional local `.env` or shell environment. An unset/empty value defaults to 4102; invalid integers/ranges stop startup. The existing `PORT` variable belongs to the problem service and does not affect the submission port. The normal `npm start`/`npm run dev` commands still start the problem service.
+
+GET `/health` returns `{"success":true,"message":"Submission service is running"}`. Unknown paths (including submission creation for now) return JSON 404. JSON bodies have a 2 MiB limit; malformed JSON returns 400 and oversized bodies return 413. Unexpected failures are logged and return a general 500 response. The process handles occupied ports with a nonzero exit, drains requests on SIGINT/SIGTERM, ignores duplicate shutdown signals and enforces a 10-second shutdown deadline.
+
+This checkpoint does not yet connect the submission service to MongoDB, Redis, the problem service or an evaluator, and it does not accept submissions. Its health endpoint reports HTTP-process liveness only. Submission validation, persistence, problem lookup and queueing are subsequent checkpoints. Tests use separate ephemeral ports and child processes rather than stopping your running services.
+
+### Problem service
 
 All problem POST/PATCH/DELETE endpoints now require `x-admin-key` matching `ADMIN_API_KEY`. Public GET endpoints remain anonymous. This is shared-key access control for local development and trusted backend callers, not a user login/role system. Never put either key in frontend code. Use different random secrets for admin and evaluator access. Protected routes return 503 if their key is not configured, and 401 for a missing or incorrect supplied key.
 
@@ -125,7 +135,7 @@ Admin-only PATCH `/api/v1/problems/:id/difficulty` accepts `{"difficulty":"Hard"
 
 ### Verification
 
-GitHub Actions runs the `Problem service CI` workflow on pushes, pull requests and manual dispatches. It checks out the source, sets up Node.js 22, installs dependencies with `npm ci` and runs `npm test`. A fresh MongoDB 7 service container must pass its health check before steps begin. `TEST_MONGODB_URI` is set in the job so real integration tests run rather than being skipped. Tests generate temporary keys themselves; no repository secrets or local `.env` are needed. This workflow validates the problem service; it does not deploy the application.
+GitHub Actions runs the `Backend CI` workflow on pushes, pull requests and manual dispatches. It checks out the source, sets up Node.js 22, installs dependencies with `npm ci` and runs `npm test` for all current services. A fresh MongoDB 7 service container must pass its health check before steps begin. `TEST_MONGODB_URI` is set in the job so real integration tests run rather than being skipped. Tests generate temporary keys themselves; no repository secrets or local `.env` are needed. This workflow validates the backend; it does not deploy the application.
 
 See the repository's [Actions page](https://github.com/aparnadevi1/codearena-backend/actions) for run results and step logs. Jobs have a 10-minute timeout, and a newer run for the same ref cancels the older run. The token has read-only repository contents access, checkout does not persist Git credentials, and checkout/setup-node use verified release commit pins. The npm download cache is keyed from `package-lock.json`; dependencies are still installed fresh. CI uses MongoDB port 27017 inside the runner; local verification below continues using laptop port 27018. Making this check mandatory for merges requires a separate branch protection/ruleset configuration.
 

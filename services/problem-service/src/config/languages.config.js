@@ -1,4 +1,4 @@
-const SUPPORTED_LANGUAGES = Object.freeze(["python", "cpp", "java"]);
+const { SUPPORTED_LANGUAGES } = require("../../../../shared/config/languages");
 
 function defaultLanguageConfigs() {
   return SUPPORTED_LANGUAGES.map((language) => ({ language, starterCode: "" }));

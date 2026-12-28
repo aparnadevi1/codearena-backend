@@ -1,6 +1,6 @@
 # CodeArena Backend
 
-An incremental implementation of the CodeArena backend, with a persistent problem service and an initial submission-service HTTP foundation.
+An incremental implementation of the CodeArena backend, with persistent problem and submission services.
 
 ## Current implementation
 
@@ -25,13 +25,36 @@ Problem data is stored in MongoDB and survives HTTP server restarts. The origina
 
 ## Run locally
 
-### Submission service foundation
+### Submission creation and persistence
 
 Run `npm run start:submission` in a second terminal (or `npm run dev:submission` for automatic restarting). This independent Express process defaults to `http://127.0.0.1:4102`, using `SUBMISSION_PORT` from the optional local `.env` or shell environment. An unset/empty value defaults to 4102; invalid integers/ranges stop startup. The existing `PORT` variable belongs to the problem service and does not affect the submission port. The normal `npm start`/`npm run dev` commands still start the problem service.
 
-GET `/health` returns `{"success":true,"message":"Submission service is running"}`. Unknown paths (including submission creation for now) return JSON 404. JSON bodies have a 2 MiB limit; malformed JSON returns 400 and oversized bodies return 413. Unexpected failures are logged and return a general 500 response. The process handles occupied ports with a nonzero exit, drains requests on SIGINT/SIGTERM, ignores duplicate shutdown signals and enforces a 10-second shutdown deadline.
+MongoDB must connect before this HTTP server starts. `SUBMISSION_MONGODB_URI` defaults to `mongodb://127.0.0.1:27018/codearena_submissions_learning`, separate from the problem database. A local `.env` without the new variable automatically uses that default; the problem service's `MONGODB_URI` is not reused. Connection selection is limited to 5 seconds. Startup/port failures close the connection and exit nonzero. Shutdown drains requests before disconnecting MongoDB, ignores duplicate stop signals and has a 10-second deadline covering the full cleanup.
 
-This checkpoint does not yet connect the submission service to MongoDB, Redis, the problem service or an evaluator, and it does not accept submissions. Its health endpoint reports HTTP-process liveness only. Submission validation, persistence, problem lookup and queueing are subsequent checkpoints. Tests use separate ephemeral ports and child processes rather than stopping your running services.
+GET `/health` still reports process liveness with `{"success":true,"message":"Submission service is running"}`. GET `/ready` returns 200 when Mongoose's known connection state is connected, otherwise 503; it does not perform a database ping. Protected database routes return 503 when the connection is known to be unavailable. JSON bodies have a 2 MiB limit; malformed JSON returns 400, oversized bodies return 413 and unknown paths return JSON 404. Unexpected database failures are logged and return a general 500 response.
+
+Both submission endpoints require `x-admin-key` matching the existing local `ADMIN_API_KEY`. Missing configuration returns 503; missing/wrong keys return 401. The evaluator key cannot replace the admin key. These are trusted local admin operations, not user login or per-user ownership. Never place this shared key in frontend code. The key-checking helper and supported language names are shared between services; each service owns its own routes and data access.
+
+| Method | Submission endpoint | Result |
+|---|---|---|
+| POST | /api/v1/submissions | 201 after MongoDB saves the validated submission |
+| GET | /api/v1/submissions/:id | 200 metadata, 404 for an unknown UUID or 400 for an invalid ID |
+
+Example request body:
+
+```json
+{
+  "problemId": "11111111-1111-4111-8111-111111111111",
+  "language": "python",
+  "sourceCode": "print(2 + 3)\n"
+}
+```
+
+`problemId` must be a canonical lowercase UUID v4. Language must be exactly `python`, `cpp` or `java`. Source must be a non-blank string of at most 50,000 JavaScript string units; whitespace, indentation, line endings and Unicode are stored exactly. Invalid requests return 400 without inserting a document. The independent JSON body-size limit also applies.
+
+The server generates a fresh UUID and `createdAt`/`updatedAt` timestamps, and stores status `PENDING`. Responses contain only `id`, `problemId`, `language`, `status`, `createdAt` and `updatedAt`. Source is excluded from normal Mongoose queries and every API response. Caller-supplied IDs, status, user identity, timestamps and other extra fields are ignored. Read/create responses use `Cache-Control: no-store`. Repeating a valid POST creates a new submission; there is no idempotency key yet. The repository uses the separate `submissions` collection, with schema validation and command buffering disabled.
+
+`PENDING` means saved, not queued or evaluated. This checkpoint validates problem-ID syntax but does not check problem existence or its allowed languages with the problem service. It does not connect to Redis or run user code. Problem lookup, authenticated user ownership, queue dispatch and evaluation results remain subsequent integrations. Tests use isolated databases/ports and verify both reconnect and full process-restart persistence without stopping your running services.
 
 ### Problem service
 
@@ -139,7 +162,7 @@ GitHub Actions runs the `Backend CI` workflow on pushes, pull requests and manua
 
 See the repository's [Actions page](https://github.com/aparnadevi1/codearena-backend/actions) for run results and step logs. Jobs have a 10-minute timeout, and a newer run for the same ref cancels the older run. The token has read-only repository contents access, checkout does not persist Git credentials, and checkout/setup-node use verified release commit pins. The npm download cache is keyed from `package-lock.json`; dependencies are still installed fresh. CI uses MongoDB port 27017 inside the runner; local verification below continues using laptop port 27018. Making this check mandatory for merges requires a separate branch protection/ruleset configuration.
 
-Run `npm test` for validation, schema and access-control checks. To also run real database integration checks in a uniquely named temporary database:
+Run `npm test` for validation, schema and access-control checks. The runner limits concurrent test files to two so child-process and MongoDB checks remain manageable on development laptops. To also run real database integration checks in a uniquely named temporary database:
 
 ```powershell
 $env:TEST_MONGODB_URI = "mongodb://127.0.0.1:27018"

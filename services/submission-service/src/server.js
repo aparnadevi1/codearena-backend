@@ -1,7 +1,10 @@
 const { PORT } = require("./config/server.config");
 const app = require("./app");
+const mongoose = require("mongoose");
+const { connectDatabase } = require("./config/database");
 
-function startServer({ port = PORT, shutdownTimeoutMs = 10000 } = {}) {
+async function startServer({ port = PORT, shutdownTimeoutMs = 10000 } = {}) {
+  await connectDatabase();
   const server = app.listen(port, "127.0.0.1", (error) => {
     if (!error) {
       console.log(`Submission service running on port ${server.address().port}`);
@@ -24,14 +27,21 @@ function startServer({ port = PORT, shutdownTimeoutMs = 10000 } = {}) {
     }, shutdownTimeoutMs);
     timer.unref();
 
-    server.close((error) => {
-      clearTimeout(timer);
+    server.close(async (error) => {
       if (error) {
         console.error("Submission HTTP shutdown failed:", error.message);
         process.exitCode = 1;
-        return;
       }
-      console.log("Submission service shutdown complete.");
+      try {
+        await mongoose.disconnect();
+        clearTimeout(timer);
+        console.log("Submission service shutdown complete.");
+      } catch (cleanupError) {
+        console.error("Submission database cleanup failed:", cleanupError.message);
+        process.exitCode = 1;
+      } finally {
+        removeSignalHandlers();
+      }
     });
   }
 
@@ -44,18 +54,30 @@ function startServer({ port = PORT, shutdownTimeoutMs = 10000 } = {}) {
 
   process.on("SIGINT", onInterrupt);
   process.on("SIGTERM", onTerminate);
-  server.once("close", removeSignalHandlers);
-  server.once("error", (error) => {
+  server.once("error", async (error) => {
     removeSignalHandlers();
     console.error("Submission HTTP server failed:", error.message);
     process.exitCode = 1;
+    try {
+      await mongoose.disconnect();
+    } catch (cleanupError) {
+      console.error("Submission database cleanup failed:", cleanupError.message);
+    }
   });
 
   return server;
 }
 
 if (require.main === module) {
-  startServer();
+  startServer().catch(async (error) => {
+    console.error("Failed to start submission service:", error.message);
+    process.exitCode = 1;
+    try {
+      await mongoose.disconnect();
+    } catch (cleanupError) {
+      console.error("Submission database cleanup failed:", cleanupError.message);
+    }
+  });
 }
 
 module.exports = { startServer };

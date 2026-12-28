@@ -4,11 +4,18 @@ const { fork, spawn, spawnSync } = require("node:child_process");
 const { once } = require("node:events");
 const net = require("node:net");
 const path = require("node:path");
+const { randomUUID } = require("node:crypto");
+
+function testDatabaseUri() {
+  const uri = new URL(process.env.TEST_MONGODB_URI);
+  uri.pathname = "/codearena_sub_lifecycle_" + randomUUID().replaceAll("-", "");
+  return uri.toString();
+}
 
 const root = path.join(__dirname, "..");
 const serverPath = path.join(root, "services/submission-service/src/server.js");
 
-function deadline(promise, ms = 10000) {
+function deadline(promise, ms = 30000) {
   let timer;
   return Promise.race([
     promise,
@@ -30,7 +37,7 @@ function messageFrom(child, type) {
 
 async function childServer(timeout = 10000) {
   const child = fork(path.join(__dirname, "fixtures/submission-server-child.js"), [], {
-    cwd: root, env: { ...process.env, TEST_SHUTDOWN_TIMEOUT_MS: String(timeout) },
+    cwd: root, env: { ...process.env, SUBMISSION_MONGODB_URI: testDatabaseUri(), TEST_SHUTDOWN_TIMEOUT_MS: String(timeout) },
     stdio: ["ignore", "pipe", "pipe", "ipc"]
   });
   let output = "";
@@ -55,25 +62,35 @@ async function cleanupChild(child) {
 }
 
 test("submission port configuration uses its own variable, defaults and integer bounds", () => {
-  for (const [value, expected] of [[undefined, 4102], ["", 4102], ["4202", 4202], ["1", 1], ["65535", 65535]]) {
-    const env = { ...process.env, PORT: "4999" };
-    if (value === undefined) delete env.SUBMISSION_PORT; else env.SUBMISSION_PORT = value;
-    const result = spawnSync(process.execPath, ["-e", "console.log(require('./services/submission-service/src/config/server.config').PORT)"], {
-      cwd: root, env, encoding: "utf8", timeout: 15000
-    });
-    assert.ifError(result.error);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout.trim(), String(expected));
+  const configPath = require.resolve("../services/submission-service/src/config/server.config");
+  const cached = require.cache[configPath];
+  const previousPort = process.env.PORT;
+  const previousSubmissionPort = process.env.SUBMISSION_PORT;
+  try {
+    process.env.PORT = "4999";
+    for (const [value, expected] of [[undefined, 4102], ["", 4102], ["4202", 4202], ["1", 1], ["65535", 65535]]) {
+      if (value === undefined) delete process.env.SUBMISSION_PORT; else process.env.SUBMISSION_PORT = value;
+      delete require.cache[configPath];
+      assert.equal(require(configPath).PORT, expected);
+    }
+    for (const value of ["0", "-1", "65536", "4102.5", "text", "Infinity"]) {
+      process.env.SUBMISSION_PORT = value;
+      delete require.cache[configPath];
+      assert.throws(() => require(configPath), /SUBMISSION_PORT must be an integer/);
+    }
+  } finally {
+    if (previousPort === undefined) delete process.env.PORT; else process.env.PORT = previousPort;
+    if (previousSubmissionPort === undefined) delete process.env.SUBMISSION_PORT; else process.env.SUBMISSION_PORT = previousSubmissionPort;
+    if (cached) require.cache[configPath] = cached; else delete require.cache[configPath];
   }
-  for (const value of ["0", "-1", "65536", "4102.5", "text", "Infinity"]) {
-    const result = spawnSync(process.execPath, [serverPath], {
-      cwd: root, env: { ...process.env, SUBMISSION_PORT: value }, encoding: "utf8", timeout: 15000
-    });
-    assert.ifError(result.error);
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /SUBMISSION_PORT must be an integer/);
-    assert.ok(!result.stdout.includes("running on port"));
-  }
+  // One real CLI launch verifies fail-fast behavior without spawning a process for every boundary.
+  const result = spawnSync(process.execPath, [serverPath], {
+    cwd: root, env: { ...process.env, SUBMISSION_PORT: "0" }, encoding: "utf8", timeout: 30000
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /SUBMISSION_PORT must be an integer/);
+  assert.ok(!result.stdout.includes("running on port"));
 });
 
 test("submission app reports health and consistent 404, malformed JSON and body-limit errors", async () => {
@@ -87,7 +104,7 @@ test("submission app reports health and consistent 404, malformed JSON and body-
     assert.deepEqual(await health.json(), { success: true, message: "Submission service is running" });
     const cases = [
       ["/missing", "GET", undefined, 404, "Route not found"],
-      ["/api/v1/submissions", "POST", "{}", 404, "Route not found"],
+      ["/unknown", "POST", "{}", 404, "Route not found"],
       ["/api/v1/submissions", "POST", "{", 400, "Request body contains invalid JSON"],
       ["/api/v1/submissions", "POST", JSON.stringify({ sourceCode: "a".repeat(2 * 1024 * 1024) }), 413, "Request body exceeds the 2 MiB limit"]
     ];
@@ -103,12 +120,12 @@ test("submission app reports health and consistent 404, malformed JSON and body-
   }
 });
 
-test("submission startup exits with code 1 when its port is occupied", async () => {
+test("submission startup exits with code 1 when its port is occupied", { skip: !process.env.TEST_MONGODB_URI }, async () => {
   const blocker = net.createServer();
   blocker.listen(0, "127.0.0.1");
   await once(blocker, "listening");
   const child = spawn(process.execPath, [serverPath], {
-    cwd: root, env: { ...process.env, SUBMISSION_PORT: String(blocker.address().port) },
+    cwd: root, env: { ...process.env, SUBMISSION_PORT: String(blocker.address().port), SUBMISSION_MONGODB_URI: testDatabaseUri() },
     stdio: ["ignore", "pipe", "pipe"]
   });
   let output = "";
@@ -125,7 +142,7 @@ test("submission startup exits with code 1 when its port is occupied", async () 
   }
 });
 
-test("submission server starts independently and shuts down normally with code 0", async () => {
+test("submission server starts independently and shuts down normally with code 0", { skip: !process.env.TEST_MONGODB_URI }, async () => {
   const runtime = await childServer();
   try {
     const response = await fetch(`http://127.0.0.1:${runtime.port}/health`);
@@ -148,7 +165,7 @@ async function partialRequest(runtime) {
   return socket;
 }
 
-test("submission shutdown drains an active request and handles duplicate signals once", async () => {
+test("submission shutdown drains an active request and handles duplicate signals once", { skip: !process.env.TEST_MONGODB_URI }, async () => {
   const runtime = await childServer();
   let socket;
   try {
@@ -174,7 +191,7 @@ test("submission shutdown drains an active request and handles duplicate signals
   }
 });
 
-test("submission shutdown deadline exits with code 1 for an unfinished request", async () => {
+test("submission shutdown deadline exits with code 1 for an unfinished request", { skip: !process.env.TEST_MONGODB_URI }, async () => {
   const runtime = await childServer(200);
   let socket;
   try {

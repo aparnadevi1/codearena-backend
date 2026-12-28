@@ -1,6 +1,8 @@
 const { insertSubmission, findSubmissionById } = require("../repositories/submission.repository");
+const { fetchProblem } = require("../clients/problem.client");
 
 async function addSubmission(input) {
+  await fetchProblem(input.problemId);
   return await insertSubmission(input);
 }
 

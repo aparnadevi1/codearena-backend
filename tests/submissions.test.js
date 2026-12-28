@@ -5,6 +5,7 @@ const { once } = require("node:events");
 const { fork, spawn } = require("node:child_process");
 const path = require("node:path");
 const mongoose = require("mongoose");
+const { startProblemStub } = require("./fixtures/problem-http-server");
 const Submission = require("../services/submission-service/src/models/submission.model");
 const { parseSubmissionInput, isValidUuid, isValidSourceCode } = require("../services/submission-service/src/validators/submission.validator");
 
@@ -69,6 +70,9 @@ test("MongoDB submissions: creation, validation non-mutation, protected metadata
   skip: !process.env.TEST_MONGODB_URI
 }, async () => {
   const dbName = "codearena_submission_check_" + randomUUID().replaceAll("-", "");
+  const oldProblemUrl = process.env.PROBLEM_SERVICE_URL;
+  const upstream = await startProblemStub(input.problemId);
+  process.env.PROBLEM_SERVICE_URL = upstream.url;
   const previous = process.env.ADMIN_API_KEY;
   process.env.ADMIN_API_KEY = randomUUID();
   const admin = { "x-admin-key": process.env.ADMIN_API_KEY };
@@ -114,6 +118,7 @@ test("MongoDB submissions: creation, validation non-mutation, protected metadata
     assert.equal(boundary.status, 201);
     const snapshot = () => Submission.collection.find({}).sort({ _id: 1 }).toArray();
     const before = await snapshot();
+    const lookupsBeforeInvalidRequests = upstream.requests.length;
     for (const body of [{}, [], null, { ...input, problemId: "bad" }, { ...input, problemId: null },
       { ...input, language: "Python" }, { ...input, language: null }, { ...input, sourceCode: 42 },
       { ...input, sourceCode: " \n" }, { ...input, sourceCode: "a".repeat(50001) }]) {
@@ -125,6 +130,7 @@ test("MongoDB submissions: creation, validation non-mutation, protected metadata
       assert.equal((await request("/api/v1/submissions/" + created[0].id, "GET", undefined, headers)).status, 401);
     }
     assert.deepEqual(await snapshot(), before);
+    assert.equal(upstream.requests.length, lookupsBeforeInvalidRequests);
     assert.equal((await request("/api/v1/submissions/" + randomUUID())).status, 404);
     assert.equal((await request("/api/v1/submissions/bad-id")).status, 400);
     const malformed = await fetch(base + "/api/v1/submissions", { method: "POST", headers: { ...admin, "Content-Type": "application/json" }, body: "{" });
@@ -160,6 +166,8 @@ test("MongoDB submissions: creation, validation non-mutation, protected metadata
     assert.deepEqual((await (await request("/api/v1/submissions/" + created[0].id)).json()).data, created[0]);
   } finally {
     if (server) { server.close(); server.closeAllConnections(); }
+    upstream.server.close(); upstream.server.closeAllConnections();
+    if (oldProblemUrl === undefined) delete process.env.PROBLEM_SERVICE_URL; else process.env.PROBLEM_SERVICE_URL = oldProblemUrl;
     if (mongoose.connection.readyState === 1) {
       assert.equal(mongoose.connection.name, dbName);
       await mongoose.connection.dropDatabase();
@@ -211,6 +219,9 @@ async function stopChild(runtime) {
 }
 
 test("MongoDB submission survives a complete HTTP process restart", { skip: !process.env.TEST_MONGODB_URI }, async () => {
+  const oldProblemUrl = process.env.PROBLEM_SERVICE_URL;
+  const upstream = await startProblemStub(input.problemId);
+  process.env.PROBLEM_SERVICE_URL = upstream.url;
   const dbName = "codearena_sub_restart_" + randomUUID().replaceAll("-", "");
   const uri = new URL(process.env.TEST_MONGODB_URI);
   uri.pathname = "/" + dbName;
@@ -232,6 +243,8 @@ test("MongoDB submission survives a complete HTTP process restart", { skip: !pro
     try {
       if (runtime) await stopChild(runtime);
     } finally {
+      upstream.server.close(); upstream.server.closeAllConnections();
+      if (oldProblemUrl === undefined) delete process.env.PROBLEM_SERVICE_URL; else process.env.PROBLEM_SERVICE_URL = oldProblemUrl;
       try {
         await mongoose.connect(process.env.TEST_MONGODB_URI, { dbName, serverSelectionTimeoutMS: 5000 });
         assert.equal(mongoose.connection.name, dbName);

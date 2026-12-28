@@ -2,8 +2,10 @@ const { PORT } = require("./config/server.config");
 const app = require("./app");
 const mongoose = require("mongoose");
 const { connectDatabase } = require("./config/database");
+const { getProblemServiceConfig } = require("./config/problem-service.config");
 
 async function startServer({ port = PORT, shutdownTimeoutMs = 10000 } = {}) {
+  getProblemServiceConfig();
   await connectDatabase();
   const server = app.listen(port, "127.0.0.1", (error) => {
     if (!error) {

@@ -2,6 +2,7 @@ const express = require("express");
 const healthRoutes = require("./routes/health.routes");
 const submissionRoutes = require("./routes/submission.routes");
 const { readinessCheck } = require("./controllers/readiness.controller");
+const { ProblemServiceError } = require("./errors/problem-service.error");
 
 const app = express();
 
@@ -15,6 +16,10 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
+  if (err instanceof ProblemServiceError) {
+    return res.status(err.statusCode).json({ success: false, message: err.message, data: null });
+  }
+
   if (err.type === "entity.too.large") {
     return res.status(413).json({ success: false, message: "Request body exceeds the 2 MiB limit", data: null });
   }

@@ -37,7 +37,7 @@ Both submission endpoints require `x-admin-key` matching the existing local `ADM
 
 | Method | Submission endpoint | Result |
 |---|---|---|
-| POST | /api/v1/submissions | 201 after MongoDB saves the validated submission |
+| POST | /api/v1/submissions | 201 after validating problem existence and saving; 404 for a missing problem, 503 for an unavailable dependency |
 | GET | /api/v1/submissions/:id | 200 metadata, 404 for an unknown UUID or 400 for an invalid ID |
 
 Example request body:
@@ -54,7 +54,13 @@ Example request body:
 
 The server generates a fresh UUID and `createdAt`/`updatedAt` timestamps, and stores status `PENDING`. Responses contain only `id`, `problemId`, `language`, `status`, `createdAt` and `updatedAt`. Source is excluded from normal Mongoose queries and every API response. Caller-supplied IDs, status, user identity, timestamps and other extra fields are ignored. Read/create responses use `Cache-Control: no-store`. Repeating a valid POST creates a new submission; there is no idempotency key yet. The repository uses the separate `submissions` collection, with schema validation and command buffering disabled.
 
-`PENDING` means saved, not queued or evaluated. This checkpoint validates problem-ID syntax but does not check problem existence or its allowed languages with the problem service. It does not connect to Redis or run user code. Problem lookup, authenticated user ownership, queue dispatch and evaluation results remain subsequent integrations. Tests use isolated databases/ports and verify both reconnect and full process-restart persistence without stopping your running services.
+Before inserting, the submission service sends a public GET to the problem service's `/api/v1/problems/:id`. A 200 response must contain `success: true` and a matching `data.id`. Only the ID is sent; source code and admin credentials are not forwarded. A missing problem returns 404 (`Problem not found`) without inserting. Network failures, timeouts, redirects, non-200/non-404 statuses, malformed JSON and mismatched response IDs return a general 503 (`Problem service is unavailable`) without inserting. Invalid input and unauthorized requests are rejected before any upstream lookup. Expected dependency errors do not expose upstream bodies or transport details. This is an HTTP client call, not a direct read of the problem database.
+
+`PROBLEM_SERVICE_URL` defaults to `http://127.0.0.1:4101`. Configure an HTTP/HTTPS origin only, without credentials, path, query or fragment. `PROBLEM_SERVICE_TIMEOUT_MS` defaults to 5000 and must be an integer from 100 to 10000. Startup validates these settings. The deadline covers both fetching headers and reading JSON; redirects are refused and lookup requests use `cache: no-store`. No automatic retry or fallback permits an unverified creation. These optional settings are documented in `.env.example`; an existing `.env` can omit them and use the defaults.
+
+Run the problem service (`npm run dev`) and submission service (`npm run dev:submission`) in separate terminals, with MongoDB running. Use a real problem ID from the problem API or optional sample seed. The submission service may start while the problem service is offline, but new submissions then return 503. Its `/health` and MongoDB `/ready` checks do not probe the upstream service, and retrieval of already saved submissions does not depend on it.
+
+`PENDING` means saved, not queued or evaluated. Problem existence is checked at lookup time; a later deletion does not remove submission history. There is no cross-service transaction, so deletion between lookup and insert is still possible. This checkpoint does not yet enforce a problem-specific language list, connect to Redis or run user code. Authenticated user ownership, queue dispatch and evaluation results remain subsequent integrations. Tests use isolated databases/ports and verify two real services over HTTP with separate databases, failed-lookup non-mutation, reconnect and full process-restart persistence without stopping your running services.
 
 ### Problem service
 

@@ -11,6 +11,7 @@ An incremental implementation of the CodeArena backend, with persistent problem 
 - Health endpoint.
 - Submission service with MongoDB persistence, problem/language checks, BullMQ dispatch to Redis and a protected dispatch-retry endpoint.
 - Evaluator intake worker validates queued jobs, retrieves private judging data and hands prepared work to a durable execution queue.
+- Docker execution, persisted final verdicts and scoped Socket.IO live status updates with single-use tickets.
 - Readiness endpoint reports HTTP 200 when Mongoose is connected, or HTTP 503 otherwise. It checks known connection state rather than performing a database ping.
 - JSON responses for unknown routes (HTTP 404) and malformed JSON request bodies (HTTP 400).
 - Unexpected errors are logged in the server terminal and return a general JSON HTTP 500 response when response headers have not been sent.
@@ -23,7 +24,7 @@ An incremental implementation of the CodeArena backend, with persistent problem 
 - Create and edit optional descriptions with trimming and a 20,000-character limit; multiline text is preserved.
 - Delete a problem by ID, returning HTTP 204 with no response body, or HTTP 404 when it is missing.
 
-Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty until you create problems or run the optional seed command. Container execution and final result persistence are implemented. Full user authentication, live notifications and the frontend remain later stages.
+Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty until you create problems or run the optional seed command. Container execution and final result persistence are implemented. Scoped live Socket.IO notifications are implemented. Full user authentication and the frontend remain later stages.
 
 ## Run locally
 
@@ -69,7 +70,7 @@ Run the problem service (`npm run dev`) and submission service (`npm run dev:sub
 
 ### Redis queue and recovery
 
-The BullMQ producer uses queue `submission-evaluation`, job name `evaluate-submission` and `jobId` equal to the MongoDB submission UUID. Each job contains exactly `submissionId`, `problemId`, `language` and the original `sourceCode`. Redis is trusted backend infrastructure and therefore holds source code for the evaluator; HTTP responses do not expose it. No admin/evaluator keys or caller-supplied extra fields enter the job. Jobs use 3 attempts with exponential backoff starting at 1 second. Completed/failed jobs are retained to preserve job-ID deduplication; a retention policy is a later checkpoint. Without an evaluator intake worker, submissions wait in this queue. With it running, prepared jobs move to the execution queue described below. User code is not executed yet.
+The BullMQ producer uses queue `submission-evaluation`, job name `evaluate-submission` and `jobId` equal to the MongoDB submission UUID. Each job contains exactly `submissionId`, `problemId`, `language` and the original `sourceCode`. Redis is trusted backend infrastructure and therefore holds source code for the evaluator; HTTP responses do not expose it. No admin/evaluator keys or caller-supplied extra fields enter the job. Jobs use 3 attempts with exponential backoff starting at 1 second. Completed/failed jobs are retained to preserve job-ID deduplication; a retention policy is a later checkpoint. Without an evaluator intake worker, submissions wait in this queue. With it running, prepared jobs move to the execution queue described below. Dispatch itself does not execute code; the separate Docker runner does.
 
 `REDIS_URL` defaults to `redis://127.0.0.1:6380/2`; `SUBMISSION_QUEUE_PREFIX` defaults to `codearena-learning`. Database 2 and the prefix isolate this learning queue from the completed backend's default database. Configure Redis database 0–15 and a prefix of 1–80 letters, digits, underscores or hyphens. Existing `.env` files may omit both settings and use defaults. Use Redis 7 with persistent storage and `maxmemory-policy noeviction`; the existing local CodeArena Redis container exposes port 6380. Producers disable the offline command queue and use a 2-second connection timeout, 3-second command timeout and one retry per request; Redis connection loss is not allowed to leave HTTP commands waiting indefinitely. Redis reconnects in the background while the running producer reports not ready.
 
@@ -198,6 +199,10 @@ GET `/api/v1/problems?tag=arrays&difficulty=Easy&search=sum&page=1&limit=10` com
 
 Admin-only PATCH `/api/v1/problems/:id/difficulty` accepts `{"difficulty":"Hard"}`. The field is required and must be exactly `Easy`, `Medium` or `Hard`; omitted, null, non-string and other values return 400 before database access. A valid request for a missing ID returns 404. Success returns 200 with the updated public problem; repeating the same difficulty is valid. Only difficulty changes: unrelated request fields are ignored, and judging cases remain private and unchanged. MongoDB update validators also enforce the schema enum. Existing difficulty filtering immediately reflects the change, and updates persist across restarts.
 
+### Socket Service
+
+Run `npm run start:socket` alongside the existing services. See [ticket authorization, live events, local watcher, configuration and recovery](services/socket-service/README.md). The local root .env needs a separate SOCKET_SERVICE_KEY shared by the Submission and Socket Services. Tickets scope one connection to one submission; no admin/service keys go into browser code. The Socket Service returns authoritative persisted snapshots, reconciles missed Pub/Sub hints and exposes /health and /ready on port 4104.
+
 ### Final execution results
 
 Flow: submission-evaluation → evaluator intake → evaluation-execution → Docker runner → submission-results → Submission Service result worker → MongoDB. The result worker starts automatically with the Submission Service after MongoDB and Redis connect; no additional command is needed. Production /ready also checks its Redis connection and running state. Shutdown drains result writes before closing MongoDB. /health is unchanged.
@@ -210,7 +215,7 @@ Terminal statuses: ACCEPTED, WRONG_ANSWER, COMPILATION_ERROR, RUNTIME_ERROR, TIM
 
 The result queue retains completed and failed jobs and retries transient MongoDB write errors ten times with exponential backoff starting at one second. Durable MongoDB writes happen before acknowledgement; a crash between those steps is safe to replay. An outage longer than the retry budget requires operator retry of retained work after recovery. Retention, monitoring, failed-job reconciliation and automatic backfill of execution jobs completed before this checkpoint remain operational work. No old completed jobs are silently re-run or learning data erased.
 
-GET /api/v1/submissions/:id (x-admin-key required) returns persisted terminal status, result and completedAt, with source still excluded. Nonterminal responses retain their previous shape. POST /api/v1/submissions/:id/queue returns an existing terminal record unchanged; create a new submission to execute again. Creation ignores caller-supplied status/result fields. Poll the protected GET for now; Socket.IO/live frontend updates are a later checkpoint. Keep admin keys in trusted local clients, not frontend code.
+GET /api/v1/submissions/:id (x-admin-key required) returns persisted terminal status, result and completedAt, with source still excluded. Nonterminal responses retain their previous shape. POST /api/v1/submissions/:id/queue returns an existing terminal record unchanged; create a new submission to execute again. Creation ignores caller-supplied status/result fields. Poll the protected GET or use the scoped Socket.IO service described below. The frontend UI is a later checkpoint. Keep admin keys in trusted local clients, not frontend code.
 
 Tests cover real MongoDB disconnect/reconnect, idempotent/racing writes, mismatched context, malformed jobs, retry/backlog, graceful draining, API authorization, final-result persistence across an HTTP process restart, and the full HTTP-to-worker-to-database flow. CI enables actual Docker execution for that full flow; local tests without TEST_DOCKER use an injected execution result while keeping HTTP, MongoDB, Redis, intake and result delivery real.
 

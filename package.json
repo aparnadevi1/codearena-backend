@@ -14,7 +14,10 @@
     "test": "node --test --test-concurrency=2 tests/*.test.js",
     "seed": "node --env-file-if-exists=.env scripts/seed-problems.js",
     "build:runners": "node scripts/build-runners.js",
-    "start:runner": "node --env-file-if-exists=.env services/evaluator-service/src/runner.js"
+    "start:runner": "node --env-file-if-exists=.env services/evaluator-service/src/runner.js",
+    "start:socket": "node --env-file-if-exists=.env services/socket-service/src/index.js",
+    "dev:socket": "node --env-file-if-exists=.env --watch services/socket-service/src/index.js",
+    "watch:submission": "node --env-file-if-exists=.env scripts/watch-submission.js"
   },
   "keywords": [],
   "author": "",
@@ -24,6 +27,10 @@
     "dockerode": "5.0.1",
     "express": "^5.3.0",
     "ioredis": "6.2.0",
-    "mongoose": "^9.13.4"
+    "mongoose": "^9.13.4",
+    "socket.io": "4.8.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "4.8.4"
   }
 }

@@ -66,5 +66,6 @@ async function publishSubmission(payload) {
 }
 
 function getSubmissionQueue() { return queue; }
+function getQueueConnection() { return connection; }
 
-module.exports = { connectQueue, closeQueue, isQueueReady, publishSubmission, getSubmissionQueue };
+module.exports = { connectQueue, closeQueue, isQueueReady, publishSubmission, getSubmissionQueue, getQueueConnection };

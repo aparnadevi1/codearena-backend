@@ -4,6 +4,9 @@ const { randomUUID } = require("node:crypto");
 const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
 const { fork } = require("node:child_process");
+const { io } = require("socket.io-client");
+const { startSocketService } = require("../services/socket-service/src/server");
+const { getSocketConfig } = require("../services/socket-service/src/config/socket.config");
 const path = require("node:path");
 const mongoose = require("mongoose");
 const { Queue, UnrecoverableError } = require("bullmq");
@@ -173,11 +176,11 @@ test("Redis result backlog survives a stopped consumer, retries DB outages, reje
   }
 });
 
-test("HTTP submission flows through intake, execution, durable results and MongoDB, with protected persisted result retrieval", both, async () => {
+test("HTTP submission flows through intake, execution, MongoDB and scoped live Socket.IO updates", both, async () => {
   const clean = await database();
-  const old = { ADMIN_API_KEY: process.env.ADMIN_API_KEY, EVALUATOR_API_KEY: process.env.EVALUATOR_API_KEY, PROBLEM_SERVICE_URL: process.env.PROBLEM_SERVICE_URL };
+  const old = { ADMIN_API_KEY: process.env.ADMIN_API_KEY, EVALUATOR_API_KEY: process.env.EVALUATOR_API_KEY, PROBLEM_SERVICE_URL: process.env.PROBLEM_SERVICE_URL, SOCKET_SERVICE_KEY: process.env.SOCKET_SERVICE_KEY };
   const admin = "test-admin-" + randomUUID(), key = "test-evaluator-" + randomUUID();
-  let child, server, intake, execution, results, problemDbName;
+  let child, server, intake, execution, results, problemDbName, sockets, client;
   try {
     const problemUri = new URL(process.env.TEST_MONGODB_URI); problemDbName = "codearena_res_problem_" + randomUUID().replaceAll("-", ""); problemUri.pathname = "/" + problemDbName;
     child = fork(path.join(__dirname, "fixtures/problem-service-child.js"), [], {
@@ -186,7 +189,7 @@ test("HTTP submission flows through intake, execution, durable results and Mongo
     child.stderr.resume();
     const ready = await Promise.race([once(child, "message"), once(child, "exit").then(() => { throw Error("Problem child exited"); })]);
     const url = `http://127.0.0.1:${ready[0].port}`;
-    Object.assign(process.env, { ADMIN_API_KEY: admin, EVALUATOR_API_KEY: key, PROBLEM_SERVICE_URL: url });
+    Object.assign(process.env, { ADMIN_API_KEY: admin, EVALUATOR_API_KEY: key, PROBLEM_SERVICE_URL: url, SOCKET_SERVICE_KEY: key });
     const create = await fetch(url + "/api/v1/problems", { method: "POST", headers: { "content-type": "application/json", "x-admin-key": admin }, body: JSON.stringify({ title: "Result pipeline" }) });
     assert.equal(create.status, 201); const problem = (await create.json()).data;
     const configured = await fetch(url + `/api/v1/admin/problems/${problem.id}/test-cases`, { method: "PUT", headers: { "content-type": "application/json", "x-admin-key": admin },
@@ -198,22 +201,34 @@ test("HTTP submission flows through intake, execution, durable results and Mongo
       docker: { ping: async () => "OK", getImage: () => ({ inspect: async () => ({}) }) },
       processor: async (value) => ({ submissionId: value.id, ...result() })
     };
-    execution = await startExecutionWorker({ ...options, logger: () => {} });
     const app = require("../services/submission-service/src/app"); server = app.listen(0, "127.0.0.1"); await once(server, "listening");
     const base = `http://127.0.0.1:${server.address().port}`;
     const response = await fetch(base + "/api/v1/submissions", { method: "POST", headers: { "content-type": "application/json", "x-admin-key": admin },
       body: JSON.stringify({ problemId: problem.id, language: "python", sourceCode: "print(sum(map(int, input().split())))" }) });
     assert.equal(response.status, 201); const saved = (await response.json()).data;
+    const config = getSocketConfig({ SOCKET_SERVICE_KEY: key, SUBMISSION_SERVICE_URL: base, REDIS_URL: process.env.TEST_REDIS_URL,
+      SUBMISSION_QUEUE_PREFIX: prefix, SOCKET_REFRESH_INTERVAL_MS: "250" });
+    sockets = await startSocketService({ config, port: 0, logger: () => {} });
+    const issued = await fetch(base + `/api/v1/submissions/${saved.id}/socket-ticket`, { method: "POST", headers: { "x-admin-key": admin } });
+    assert.equal(issued.status, 201); const ticket = (await issued.json()).data.ticket;
+    client = io(`http://127.0.0.1:${sockets.port}`, { transports: ["websocket"], forceNew: true, reconnection: false, autoConnect: false, auth: { ticket } });
+    const updates = []; client.on("submission:status", (value) => updates.push(value)); client.connect();
+    await waitFor(() => updates.some((value) => value.status === "QUEUED"));
+    execution = await startExecutionWorker({ ...options, logger: () => {} });
     const final = await waitFor(async () => { const found = await findSubmissionById(saved.id); if (found?.status === "SYSTEM_ERROR") throw Error("Unexpected SYSTEM_ERROR"); return found?.status === "ACCEPTED" ? found : undefined; });
     const api = await fetch(base + "/api/v1/submissions/" + saved.id, { headers: { "x-admin-key": admin } });
     assert.equal(api.status, 200); assert.deepEqual((await api.json()).data, final);
     assert.equal(final.result.passed, 2); assert.equal(final.result.cases[1].stdout, undefined);
+    await waitFor(() => updates.some((value) => value.status === "ACCEPTED"));
+    assert.deepEqual(updates.at(-1), final);
+    assert.ok(updates.every((value) => value.id === saved.id));
     assert.equal(JSON.stringify(final).includes("sourceCode"), false);
     assert.equal((await fetch(base + "/api/v1/submissions/" + saved.id)).status, 401);
     const repeated = await fetch(base + `/api/v1/submissions/${saved.id}/queue`, { method: "POST", headers: { "x-admin-key": admin } });
     assert.equal(repeated.status, 200); assert.deepEqual((await repeated.json()).data, final);
   } finally {
     if (intake) await intake.close(); if (execution) await execution.close(); if (results) await results.close();
+    client?.disconnect(); if (sockets) await sockets.close();
     if (server) { server.close(); server.closeAllConnections(); }
     if (child && child.exitCode === null && child.signalCode === null) { const exited = once(child, "exit"); child.send("stop"); await exited; }
     if (problemDbName) {

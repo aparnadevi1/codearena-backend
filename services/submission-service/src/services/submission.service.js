@@ -3,6 +3,9 @@ const { fetchProblem } = require("../clients/problem.client");
 const { SubmissionValidationError } = require("../errors/submission-validation.error");
 const { SubmissionQueueError } = require("../errors/submission-queue.error");
 const { isQueueReady, publishSubmission } = require("../queues/submission.queue");
+const { getQueueConnection } = require("../queues/submission.queue");
+const { getQueueConfig } = require("../config/queue.config");
+const { statusChannel } = require("../../../../shared/config/socket-events");
 
 async function validateProblem(input) {
   const problem = await fetchProblem(input.problemId);
@@ -16,6 +19,9 @@ async function dispatchStoredSubmission(stored) {
     await publishSubmission(stored.payload);
     const queued = await markSubmissionQueued(stored.metadata.id);
     if (!queued) throw new Error("Submission disappeared during dispatch");
+    // Status hints are best-effort; the Socket Service reconciles from persisted snapshots.
+    try { await getQueueConnection().publish(statusChannel(getQueueConfig().prefix), JSON.stringify({ submissionId: queued.id })); }
+    catch { console.error("Submission status hint unavailable"); }
     return queued;
   } catch {
     throw new SubmissionQueueError(stored.metadata);

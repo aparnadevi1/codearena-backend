@@ -1,6 +1,7 @@
 const { getProblemServiceConfig } = require("../config/problem-service.config");
 const { ProblemServiceError } = require("../errors/problem-service.error");
 const { isValidUuid } = require("../validators/submission.validator");
+const { isValidLanguageConfigs } = require("../../../../shared/validators/language-configs.validator");
 
 async function fetchProblem(problemId) {
   if (!isValidUuid(problemId)) throw new TypeError("Problem ID must be a lowercase UUID v4");
@@ -22,11 +23,12 @@ async function fetchProblem(problemId) {
     }
 
     const body = await response.json();
-    if (body?.success !== true || !body.data || Array.isArray(body.data) || body.data.id !== problemId) {
+    if (body?.success !== true || !body.data || Array.isArray(body.data) || body.data.id !== problemId ||
+        !isValidLanguageConfigs(body.data.languageConfigs)) {
       throw new ProblemServiceError(503, "Problem service is unavailable");
     }
 
-    return { id: body.data.id };
+    return { id: body.data.id, allowedLanguages: body.data.languageConfigs.map((config) => config.language) };
   } catch (error) {
     if (error instanceof ProblemServiceError) throw error;
     throw new ProblemServiceError(503, "Problem service is unavailable");

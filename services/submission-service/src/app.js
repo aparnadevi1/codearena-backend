@@ -3,6 +3,7 @@ const healthRoutes = require("./routes/health.routes");
 const submissionRoutes = require("./routes/submission.routes");
 const { readinessCheck } = require("./controllers/readiness.controller");
 const { ProblemServiceError } = require("./errors/problem-service.error");
+const { SubmissionValidationError } = require("./errors/submission-validation.error");
 
 const app = express();
 
@@ -16,7 +17,7 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
-  if (err instanceof ProblemServiceError) {
+  if (err instanceof ProblemServiceError || err instanceof SubmissionValidationError) {
     return res.status(err.statusCode).json({ success: false, message: err.message, data: null });
   }
 

@@ -70,7 +70,7 @@ test("MongoDB/HTTP integration checks a real problem before saving and preserves
     process.env.PROBLEM_SERVICE_URL = runtime.url;
     const problemResponse = await fetch(runtime.url + "/api/v1/problems", {
       method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": key },
-      body: JSON.stringify({ title: "Lookup integration problem" })
+      body: JSON.stringify({ title: "Lookup integration problem", languageConfigs: [{ language: "python", starterCode: "" }] })
     });
     assert.equal(problemResponse.status, 201);
     const problem = (await problemResponse.json()).data;
@@ -88,8 +88,33 @@ test("MongoDB/HTTP integration checks a real problem before saving and preserves
     const saved = (await created.json()).data;
     assert.equal(saved.status, "PENDING");
     assert.equal(saved.problemId, problem.id);
+    const initial = await Submission.collection.find({}).toArray();
+    assert.equal(initial.length, 1);
+    for (const language of ["cpp", "java"]) {
+      const rejected = await submit({ ...input, language,
+        allowedLanguages: [language], languageConfigs: [{ language, starterCode: "" }] });
+      assert.equal(rejected.status, 400);
+      assert.deepEqual(await rejected.json(), {
+        success: false, message: "Selected language is not allowed for this problem", data: null
+      });
+      assert.deepEqual(await Submission.collection.find({}).toArray(), initial);
+    }
+    const changed = await fetch(runtime.url + `/api/v1/problems/${problem.id}/languages`, {
+      method: "PUT", headers: { "Content-Type": "application/json", "x-admin-key": key },
+      body: JSON.stringify({ languageConfigs: ["cpp", "java"].map((language) => ({ language, starterCode: "" })) })
+    });
+    assert.equal(changed.status, 200);
+    assert.equal((await submit()).status, 400);
+    assert.deepEqual(await Submission.collection.find({}).toArray(), initial);
+    for (const language of ["cpp", "java"]) {
+      const allowed = await submit({ ...input, language });
+      assert.equal(allowed.status, 201);
+      const metadata = (await allowed.json()).data;
+      assert.equal(metadata.language, language);
+      assert.equal(metadata.status, "PENDING");
+    }
     const before = await Submission.collection.find({}).toArray();
-    assert.equal(before.length, 1);
+    assert.equal(before.length, 3);
     assert.deepEqual(await mongoose.connection.db.listCollections({ name: "problems" }).toArray(), []);
     const missing = await submit({ ...input, problemId: randomUUID() });
     assert.equal(missing.status, 404);
@@ -115,12 +140,16 @@ test("MongoDB/HTTP integration checks a real problem before saving and preserves
       lookups += 1;
       if (mode === "timeout") return;
       if (mode === "error") { res.statusCode = 500; res.end("private upstream error"); return; }
+      if (mode === "invalid-languages") {
+        res.end(JSON.stringify({ success: true, data: { id: problem.id, languageConfigs: [] } }));
+        return;
+      }
       res.end(JSON.stringify({ success: true, data: { id: randomUUID() } }));
     });
     faultServer.listen(0, "127.0.0.1");
     await once(faultServer, "listening");
     process.env.PROBLEM_SERVICE_URL = `http://127.0.0.1:${faultServer.address().port}`;
-    for (mode of ["error", "invalid", "timeout"]) {
+    for (mode of ["error", "invalid", "invalid-languages", "timeout"]) {
       process.env.PROBLEM_SERVICE_TIMEOUT_MS = mode === "timeout" ? "100" : "5000";
       const response = await submit();
       assert.equal(response.status, 503, mode);

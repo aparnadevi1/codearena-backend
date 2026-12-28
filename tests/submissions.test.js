@@ -6,6 +6,8 @@ const { fork, spawn } = require("node:child_process");
 const path = require("node:path");
 const mongoose = require("mongoose");
 const { startProblemStub } = require("./fixtures/problem-http-server");
+require("./fixtures/queue-test-env").configureQueueTests();
+const { connectQueue } = require("../services/submission-service/src/queues/submission.queue");
 const Submission = require("../services/submission-service/src/models/submission.model");
 const { parseSubmissionInput, isValidUuid, isValidSourceCode } = require("../services/submission-service/src/validators/submission.validator");
 
@@ -67,7 +69,7 @@ test("submission routes fail closed without an admin key or connected database",
 });
 
 test("MongoDB submissions: creation, validation non-mutation, protected metadata and reconnect persistence", {
-  skip: !process.env.TEST_MONGODB_URI
+  skip: !process.env.TEST_MONGODB_URI || !process.env.TEST_REDIS_URL
 }, async () => {
   const dbName = "codearena_submission_check_" + randomUUID().replaceAll("-", "");
   const oldProblemUrl = process.env.PROBLEM_SERVICE_URL;
@@ -79,6 +81,7 @@ test("MongoDB submissions: creation, validation non-mutation, protected metadata
   let server;
   try {
     await mongoose.connect(process.env.TEST_MONGODB_URI, { dbName, serverSelectionTimeoutMS: 5000 });
+    await connectQueue();
     const app = require("../services/submission-service/src/app");
     server = app.listen(0, "127.0.0.1");
     await once(server, "listening");
@@ -98,11 +101,11 @@ test("MongoDB submissions: creation, validation non-mutation, protected metadata
       const data = body.data;
       created.push(data);
       assert.ok(isValidUuid(data.id));
-      assert.equal(data.status, "PENDING");
+      assert.equal(data.status, "QUEUED");
       assert.equal(data.language, language);
       assert.equal(data.problemId, input.problemId);
       assert.ok(Number.isFinite(Date.parse(data.createdAt)));
-      assert.equal(data.createdAt, data.updatedAt);
+      assert.ok(Date.parse(data.createdAt) <= Date.parse(data.updatedAt));
       assert.ok(!Object.hasOwn(data, "sourceCode"));
       assert.ok(!Object.hasOwn(data, "userId"));
       const stored = await Submission.findById(data.id).select("+sourceCode");
@@ -218,7 +221,7 @@ async function stopChild(runtime) {
   }
 }
 
-test("MongoDB submission survives a complete HTTP process restart", { skip: !process.env.TEST_MONGODB_URI }, async () => {
+test("MongoDB submission survives a complete HTTP process restart", { skip: !process.env.TEST_MONGODB_URI || !process.env.TEST_REDIS_URL }, async () => {
   const oldProblemUrl = process.env.PROBLEM_SERVICE_URL;
   const upstream = await startProblemStub(input.problemId);
   process.env.PROBLEM_SERVICE_URL = upstream.url;
@@ -235,10 +238,17 @@ test("MongoDB submission survives a complete HTTP process restart", { skip: !pro
     assert.equal(response.status, 201);
     const saved = (await response.json()).data;
     await stopChild(runtime);
+    const queue = await connectQueue();
+    const queuedJob = await queue.getJob(saved.id);
+    assert.equal(await queuedJob.getState(), "waiting");
+    assert.deepEqual(queuedJob.data, { submissionId: saved.id, ...input });
+    const jobsBeforeRestart = await queue.getWaitingCount();
     runtime = await startChild(uri.toString(), key);
     const fetched = await fetch(`http://127.0.0.1:${runtime.port}/api/v1/submissions/${saved.id}`, { headers: { "x-admin-key": key } });
     assert.equal(fetched.status, 200);
     assert.deepEqual((await fetched.json()).data, saved);
+    assert.equal(await queue.getWaitingCount(), jobsBeforeRestart);
+    assert.equal(await (await queue.getJob(saved.id)).getState(), "waiting");
   } finally {
     try {
       if (runtime) await stopChild(runtime);

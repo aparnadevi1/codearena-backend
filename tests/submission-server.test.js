@@ -5,6 +5,7 @@ const { once } = require("node:events");
 const net = require("node:net");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
+require("./fixtures/queue-test-env").configureQueueTests();
 
 function testDatabaseUri() {
   const uri = new URL(process.env.TEST_MONGODB_URI);
@@ -120,7 +121,7 @@ test("submission app reports health and consistent 404, malformed JSON and body-
   }
 });
 
-test("submission startup exits with code 1 when its port is occupied", { skip: !process.env.TEST_MONGODB_URI }, async () => {
+test("submission startup exits with code 1 when its port is occupied", { skip: !process.env.TEST_MONGODB_URI || !process.env.TEST_REDIS_URL }, async () => {
   const blocker = net.createServer();
   blocker.listen(0, "127.0.0.1");
   await once(blocker, "listening");
@@ -142,7 +143,7 @@ test("submission startup exits with code 1 when its port is occupied", { skip: !
   }
 });
 
-test("submission server starts independently and shuts down normally with code 0", { skip: !process.env.TEST_MONGODB_URI }, async () => {
+test("submission server starts independently and shuts down normally with code 0", { skip: !process.env.TEST_MONGODB_URI || !process.env.TEST_REDIS_URL }, async () => {
   const runtime = await childServer();
   try {
     const response = await fetch(`http://127.0.0.1:${runtime.port}/health`);
@@ -165,7 +166,7 @@ async function partialRequest(runtime) {
   return socket;
 }
 
-test("submission shutdown drains an active request and handles duplicate signals once", { skip: !process.env.TEST_MONGODB_URI }, async () => {
+test("submission shutdown drains an active request and handles duplicate signals once", { skip: !process.env.TEST_MONGODB_URI || !process.env.TEST_REDIS_URL }, async () => {
   const runtime = await childServer();
   let socket;
   try {
@@ -191,7 +192,7 @@ test("submission shutdown drains an active request and handles duplicate signals
   }
 });
 
-test("submission shutdown deadline exits with code 1 for an unfinished request", { skip: !process.env.TEST_MONGODB_URI }, async () => {
+test("submission shutdown deadline exits with code 1 for an unfinished request", { skip: !process.env.TEST_MONGODB_URI || !process.env.TEST_REDIS_URL }, async () => {
   const runtime = await childServer(200);
   let socket;
   try {

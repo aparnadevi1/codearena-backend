@@ -1,5 +1,5 @@
 const { parseSubmissionInput, isValidUuid } = require("../validators/submission.validator");
-const { addSubmission, getSubmissionById } = require("../services/submission.service");
+const { addSubmission, getSubmissionById, queueSubmissionById } = require("../services/submission.service");
 
 async function createSubmission(req, res) {
   const input = parseSubmissionInput(req.body);
@@ -12,7 +12,7 @@ async function createSubmission(req, res) {
   }
 
   const submission = await addSubmission(input);
-  return res.status(201).json({ success: true, message: "Submission saved successfully", data: submission });
+  return res.status(201).json({ success: true, message: "Submission queued successfully", data: submission });
 }
 
 async function getSubmission(req, res) {
@@ -28,4 +28,13 @@ async function getSubmission(req, res) {
   return res.status(200).json({ success: true, message: "Submission fetched successfully", data: submission });
 }
 
-module.exports = { createSubmission, getSubmission };
+async function queueSubmission(req, res) {
+  if (!isValidUuid(req.params.id)) {
+    return res.status(400).json({ success: false, message: "Submission ID must be a lowercase UUID v4", data: null });
+  }
+  const submission = await queueSubmissionById(req.params.id);
+  if (!submission) return res.status(404).json({ success: false, message: "Submission not found", data: null });
+  return res.status(200).json({ success: true, message: "Submission queued successfully", data: submission });
+}
+
+module.exports = { createSubmission, getSubmission, queueSubmission };

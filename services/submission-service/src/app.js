@@ -4,6 +4,7 @@ const submissionRoutes = require("./routes/submission.routes");
 const { readinessCheck } = require("./controllers/readiness.controller");
 const { ProblemServiceError } = require("./errors/problem-service.error");
 const { SubmissionValidationError } = require("./errors/submission-validation.error");
+const { SubmissionQueueError } = require("./errors/submission-queue.error");
 
 const app = express();
 
@@ -17,6 +18,9 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
+  if (err instanceof SubmissionQueueError) {
+    return res.status(503).json({ success: false, message: err.message, data: err.data });
+  }
   if (err instanceof ProblemServiceError || err instanceof SubmissionValidationError) {
     return res.status(err.statusCode).json({ success: false, message: err.message, data: null });
   }

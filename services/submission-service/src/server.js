@@ -3,10 +3,24 @@ const app = require("./app");
 const mongoose = require("mongoose");
 const { connectDatabase } = require("./config/database");
 const { getProblemServiceConfig } = require("./config/problem-service.config");
+const { connectQueue, closeQueue } = require("./queues/submission.queue");
+const { getQueueConfig } = require("./config/queue.config");
+
+async function closeDependencies() {
+  const results = await Promise.allSettled([closeQueue(), mongoose.disconnect()]);
+  if (results.some((result) => result.status === "rejected")) throw new Error("Submission dependency cleanup failed");
+}
 
 async function startServer({ port = PORT, shutdownTimeoutMs = 10000 } = {}) {
   getProblemServiceConfig();
+  getQueueConfig();
   await connectDatabase();
+  try {
+    await connectQueue();
+  } catch (error) {
+    await closeDependencies();
+    throw error;
+  }
   const server = app.listen(port, "127.0.0.1", (error) => {
     if (!error) {
       console.log(`Submission service running on port ${server.address().port}`);
@@ -35,11 +49,11 @@ async function startServer({ port = PORT, shutdownTimeoutMs = 10000 } = {}) {
         process.exitCode = 1;
       }
       try {
-        await mongoose.disconnect();
+        await closeDependencies();
         clearTimeout(timer);
         console.log("Submission service shutdown complete.");
       } catch (cleanupError) {
-        console.error("Submission database cleanup failed:", cleanupError.message);
+        console.error("Submission dependency cleanup failed:", cleanupError.message);
         process.exitCode = 1;
       } finally {
         removeSignalHandlers();
@@ -61,9 +75,9 @@ async function startServer({ port = PORT, shutdownTimeoutMs = 10000 } = {}) {
     console.error("Submission HTTP server failed:", error.message);
     process.exitCode = 1;
     try {
-      await mongoose.disconnect();
+      await closeDependencies();
     } catch (cleanupError) {
-      console.error("Submission database cleanup failed:", cleanupError.message);
+      console.error("Submission dependency cleanup failed:", cleanupError.message);
     }
   });
 
@@ -75,9 +89,9 @@ if (require.main === module) {
     console.error("Failed to start submission service:", error.message);
     process.exitCode = 1;
     try {
-      await mongoose.disconnect();
+      await closeDependencies();
     } catch (cleanupError) {
-      console.error("Submission database cleanup failed:", cleanupError.message);
+      console.error("Submission dependency cleanup failed:", cleanupError.message);
     }
   });
 }

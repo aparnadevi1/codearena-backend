@@ -7,6 +7,8 @@ const http = require("node:http");
 const path = require("node:path");
 const mongoose = require("mongoose");
 const Submission = require("../services/submission-service/src/models/submission.model");
+require("./fixtures/queue-test-env").configureQueueTests();
+const { connectQueue } = require("../services/submission-service/src/queues/submission.queue");
 
 function deadline(promise) {
   let timer;
@@ -51,7 +53,7 @@ async function stopProblemService(runtime) {
 }
 
 test("MongoDB/HTTP integration checks a real problem before saving and preserves data on every lookup failure", {
-  skip: !process.env.TEST_MONGODB_URI
+  skip: !process.env.TEST_MONGODB_URI || !process.env.TEST_REDIS_URL
 }, async () => {
   const problemDb = "codearena_lookup_problem_" + randomUUID().replaceAll("-", "");
   const submissionDb = "codearena_lookup_sub_" + randomUUID().replaceAll("-", "");
@@ -75,6 +77,7 @@ test("MongoDB/HTTP integration checks a real problem before saving and preserves
     assert.equal(problemResponse.status, 201);
     const problem = (await problemResponse.json()).data;
     await mongoose.connect(process.env.TEST_MONGODB_URI, { dbName: submissionDb, serverSelectionTimeoutMS: 5000 });
+    await connectQueue();
     const app = require("../services/submission-service/src/app");
     server = app.listen(0, "127.0.0.1");
     await once(server, "listening");
@@ -86,7 +89,7 @@ test("MongoDB/HTTP integration checks a real problem before saving and preserves
     const created = await submit();
     assert.equal(created.status, 201);
     const saved = (await created.json()).data;
-    assert.equal(saved.status, "PENDING");
+    assert.equal(saved.status, "QUEUED");
     assert.equal(saved.problemId, problem.id);
     const initial = await Submission.collection.find({}).toArray();
     assert.equal(initial.length, 1);
@@ -111,7 +114,7 @@ test("MongoDB/HTTP integration checks a real problem before saving and preserves
       assert.equal(allowed.status, 201);
       const metadata = (await allowed.json()).data;
       assert.equal(metadata.language, language);
-      assert.equal(metadata.status, "PENDING");
+      assert.equal(metadata.status, "QUEUED");
     }
     const before = await Submission.collection.find({}).toArray();
     assert.equal(before.length, 3);

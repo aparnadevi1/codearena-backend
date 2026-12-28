@@ -11,7 +11,7 @@ const submissionSchema = new mongoose.Schema({
     type: String, cast: false, required: true, maxlength: MAX_SOURCE_CODE_LENGTH,
     validate: isValidSourceCode, select: false
   },
-  status: { type: String, required: true, enum: ["PENDING"], default: "PENDING" }
+  status: { type: String, required: true, enum: ["PENDING", "QUEUED"], default: "PENDING" }
 }, { timestamps: true, bufferCommands: false });
 
 module.exports = mongoose.model("Submission", submissionSchema);

@@ -1,17 +1,47 @@
-const { insertSubmission, findSubmissionById } = require("../repositories/submission.repository");
+const { insertSubmission, findSubmissionById, findSubmissionForQueue, markSubmissionQueued } = require("../repositories/submission.repository");
 const { fetchProblem } = require("../clients/problem.client");
 const { SubmissionValidationError } = require("../errors/submission-validation.error");
+const { SubmissionQueueError } = require("../errors/submission-queue.error");
+const { isQueueReady, publishSubmission } = require("../queues/submission.queue");
 
-async function addSubmission(input) {
+async function validateProblem(input) {
   const problem = await fetchProblem(input.problemId);
   if (!problem.allowedLanguages.includes(input.language)) {
     throw new SubmissionValidationError("Selected language is not allowed for this problem");
   }
-  return await insertSubmission(input);
+}
+
+async function dispatchStoredSubmission(stored) {
+  try {
+    await publishSubmission(stored.payload);
+    const queued = await markSubmissionQueued(stored.metadata.id);
+    if (!queued) throw new Error("Submission disappeared during dispatch");
+    return queued;
+  } catch {
+    throw new SubmissionQueueError(stored.metadata);
+  }
+}
+
+async function addSubmission(input) {
+  await validateProblem(input);
+  if (!isQueueReady()) throw new SubmissionQueueError();
+  const metadata = await insertSubmission(input);
+  return await dispatchStoredSubmission({
+    metadata,
+    payload: { submissionId: metadata.id, problemId: input.problemId, language: input.language, sourceCode: input.sourceCode }
+  });
+}
+
+async function queueSubmissionById(id) {
+  const stored = await findSubmissionForQueue(id);
+  if (!stored) return undefined;
+  if (stored.metadata.status === "QUEUED") return stored.metadata;
+  await validateProblem(stored.payload);
+  return await dispatchStoredSubmission(stored);
 }
 
 async function getSubmissionById(id) {
   return await findSubmissionById(id);
 }
 
-module.exports = { addSubmission, getSubmissionById };
+module.exports = { addSubmission, getSubmissionById, queueSubmissionById };

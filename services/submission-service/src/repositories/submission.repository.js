@@ -21,4 +21,21 @@ async function findSubmissionById(id) {
   return document ? toSubmission(document) : undefined;
 }
 
-module.exports = { insertSubmission, findSubmissionById };
+async function findSubmissionForQueue(id) {
+  const document = await Submission.findById(id).select("+sourceCode");
+  if (!document) return undefined;
+  return {
+    metadata: toSubmission(document),
+    payload: { submissionId: document._id, problemId: document.problemId, language: document.language, sourceCode: document.sourceCode }
+  };
+}
+
+async function markSubmissionQueued(id) {
+  const document = await Submission.findOneAndUpdate(
+    { _id: id, status: "PENDING" }, { $set: { status: "QUEUED" } },
+    { returnDocument: "after", runValidators: true }
+  );
+  return document ? toSubmission(document) : await findSubmissionById(id);
+}
+
+module.exports = { insertSubmission, findSubmissionById, findSubmissionForQueue, markSubmissionQueued };

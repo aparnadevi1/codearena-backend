@@ -1,6 +1,8 @@
 const assert = require("node:assert/strict");
 const { after } = require("node:test");
 const { randomUUID } = require("node:crypto");
+const { Queue } = require("bullmq");
+const { EXECUTION_QUEUE_NAME } = require("../../shared/config/submission-queue");
 const { connectQueue, closeQueue } = require("../../services/submission-service/src/queues/submission.queue");
 
 function configureQueueTests() {
@@ -14,6 +16,9 @@ function configureQueueTests() {
         const queue = await connectQueue();
         assert.equal(queue.opts.prefix, prefix);
         assert.match(prefix, /^codearena-test-[0-9a-f-]{36}$/);
+        const executionQueue = new Queue(EXECUTION_QUEUE_NAME, { connection: await queue.getBackend().client, prefix });
+        executionQueue.on("error", () => {});
+        try { await executionQueue.obliterate({ force: true }); } finally { await executionQueue.close(); }
         await queue.obliterate({ force: true });
       }
     } finally {

@@ -10,6 +10,7 @@ An incremental implementation of the CodeArena backend, with persistent problem 
 - All problem CRUD operations use async/await through the controller, service and repository to read and write MongoDB.
 - Health endpoint.
 - Submission service with MongoDB persistence, problem/language checks, BullMQ dispatch to Redis and a protected dispatch-retry endpoint.
+- Evaluator intake worker validates queued jobs, retrieves private judging data and hands prepared work to a durable execution queue.
 - Readiness endpoint reports HTTP 200 when Mongoose is connected, or HTTP 503 otherwise. It checks known connection state rather than performing a database ping.
 - JSON responses for unknown routes (HTTP 404) and malformed JSON request bodies (HTTP 400).
 - Unexpected errors are logged in the server terminal and return a general JSON HTTP 500 response when response headers have not been sent.
@@ -22,7 +23,7 @@ An incremental implementation of the CodeArena backend, with persistent problem 
 - Create and edit optional descriptions with trimming and a 20,000-character limit; multiline text is preserved.
 - Delete a problem by ID, returning HTTP 204 with no response body, or HTTP 404 when it is missing.
 
-Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty until you create problems or run the optional seed command. Full user authentication, the evaluator worker, live notifications and the frontend are later stages.
+Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty until you create problems or run the optional seed command. Container execution, final verdict/result persistence, full user authentication, live notifications and the frontend are later stages.
 
 ## Run locally
 
@@ -68,7 +69,7 @@ Run the problem service (`npm run dev`) and submission service (`npm run dev:sub
 
 ### Redis queue and recovery
 
-The BullMQ producer uses queue `submission-evaluation`, job name `evaluate-submission` and `jobId` equal to the MongoDB submission UUID. Each job contains exactly `submissionId`, `problemId`, `language` and the original `sourceCode`. Redis is trusted backend infrastructure and therefore holds source code for the future evaluator; HTTP responses do not expose it. No admin/evaluator keys or caller-supplied extra fields enter the job. Jobs use 3 attempts with exponential backoff starting at 1 second, for a future worker to apply. Completed/failed jobs are currently retained to preserve job-ID deduplication; a worker/retention policy is a later checkpoint. No evaluator runs user code in this checkpoint, so new jobs remain waiting.
+The BullMQ producer uses queue `submission-evaluation`, job name `evaluate-submission` and `jobId` equal to the MongoDB submission UUID. Each job contains exactly `submissionId`, `problemId`, `language` and the original `sourceCode`. Redis is trusted backend infrastructure and therefore holds source code for the evaluator; HTTP responses do not expose it. No admin/evaluator keys or caller-supplied extra fields enter the job. Jobs use 3 attempts with exponential backoff starting at 1 second. Completed/failed jobs are retained to preserve job-ID deduplication; a retention policy is a later checkpoint. Without an evaluator intake worker, submissions wait in this queue. With it running, prepared jobs move to the execution queue described below. User code is not executed yet.
 
 `REDIS_URL` defaults to `redis://127.0.0.1:6380/2`; `SUBMISSION_QUEUE_PREFIX` defaults to `codearena-learning`. Database 2 and the prefix isolate this learning queue from the completed backend's default database. Configure Redis database 0–15 and a prefix of 1–80 letters, digits, underscores or hyphens. Existing `.env` files may omit both settings and use defaults. Use Redis 7 with persistent storage and `maxmemory-policy noeviction`; the existing local CodeArena Redis container exposes port 6380. Producers disable the offline command queue and use a 2-second connection timeout, 3-second command timeout and one retry per request; Redis connection loss is not allowed to leave HTTP commands waiting indefinitely. Redis reconnects in the background while the running producer reports not ready.
 
@@ -77,6 +78,25 @@ The BullMQ producer uses queue `submission-evaluation`, job name `evaluate-submi
 POST `/api/v1/submissions/:id/queue` takes the ID from the URL, reloads the saved payload and rechecks current problem existence/language permission for PENDING records. Its request body cannot replace code or language. Repeated/concurrent dispatches reuse the same job ID, so an existing retained job is not duplicated. The status update only matches PENDING records; an already QUEUED record returns unchanged without republishing. If retry validation fails, the existing record remains PENDING. Recovery is manual through this endpoint for now; there is no background pending-record dispatcher. Creation itself has no request idempotency key.
 
 MongoDB and Redis do not share a transaction. A process crash between operations can leave PENDING work for recovery, and a Redis data reset can remove jobs whose records already say QUEUED. Automated reconciliation and idempotent evaluator execution are not implemented yet; retained job IDs prevent duplicate enqueueing only while those jobs remain in Redis. Problem existence and language approval are also point-in-time checks, so later deletions/configuration changes do not remove history. Tests exercise real Redis job contents/state, concurrent retries, Redis loss after MongoDB save, status-write failure after Redis acknowledgement, reconnect and HTTP-process restart persistence. Only uniquely named test databases/queue prefixes are cleaned; the real learning queue is not cleared.
+
+### Evaluator intake worker
+
+Run `npm run start:evaluator` in a third terminal, or `npm run dev:evaluator` for automatic restarting. This background process has no HTTP server or port in this checkpoint. It uses the same `REDIS_URL`, `SUBMISSION_QUEUE_PREFIX`, `PROBLEM_SERVICE_URL` and problem-service timeout as the submission process. `EVALUATOR_API_KEY` must be non-blank and match the problem service's evaluator key. It is sent only as `x-service-key` to the protected GET `/internal/v1/problems/:id/judging`, never copied into Redis jobs, results or logs. Configure at least one judging test case before expecting successful preparation.
+
+| Queue | Job | Meaning |
+|---|---|---|
+| submission-evaluation | evaluate-submission | Validated submission waiting for evaluator intake |
+| evaluation-execution | execute-submission | Prepared source, limits and judging cases waiting for a future isolated runner |
+
+The intake worker validates the job name, canonical submission/problem UUIDs, supported language and source limits. Job ID must equal the payload's submission ID. It independently validates current judging limits, language configurations and 1–100 test cases, then rechecks the selected language. Input/output whitespace and hidden flags are preserved. Configuration and validation helpers shared by services live under `shared`; services do not import each other's application modules or read each other's databases.
+
+After preparation it publishes exactly `submissionId`, `problemId`, `language`, `sourceCode`, `timeLimitMs`, `memoryLimitMb` and `testCases` to `evaluation-execution`, using the same submission UUID as job ID. Each test case contains only `input`, `expectedOutput` and `hidden`. This second queue makes the boundary explicit: preparation can consume submissions now while durable work waits for the container-execution worker in the next checkpoint. Hidden judging data stays in trusted backend Redis; it is not added to public APIs or console output. The first successful handoff's judging snapshot is retained; reprocessing a retained job ID does not create duplicate execution work or replace its snapshot.
+
+Only after Redis acknowledges this handoff does the intake job finish with `{ submissionId, stage: "PREPARED", testCaseCount }`. BullMQ `completed` here means preparation completed, not that the program ran or passed. The submission database still reports `QUEUED`; no `ACCEPTED`/`WRONG_ANSWER` verdict or final status update is produced yet. The future execution worker will consume the second queue, execute in containers and publish results for the submission service.
+
+Malformed jobs, mismatched job IDs, deleted problems and languages that are no longer allowed use BullMQ `UnrecoverableError` and fail without repeated attempts. HTTP/auth/timeouts, invalid or empty judging data and unconfirmed handoffs are retryable within the job's configured attempt budget. Failed intake jobs remain in Redis for diagnosis/retry; the existing submission dispatch endpoint does not retry an already-dispatched failed evaluation job. There is no HTTP evaluation-retry/result API yet. Logs contain only sanitized job IDs and generic lifecycle/error messages, not source, test data or credentials.
+
+`EVALUATOR_CONCURRENCY` defaults to 1 and accepts integers 1–4. Worker Redis connections use `maxRetriesPerRequest: null` for background reconnection and omit a short command timeout on blocking reads. The execution-queue producer uses a separate fail-fast connection. Initial Redis startup must succeed before the ready message is printed. `EVALUATOR_SHUTDOWN_TIMEOUT_MS` defaults to 10000 and accepts 100–60000: SIGINT/SIGTERM stop intake, await active handoffs, then close owned queues/connections. Duplicate stop signals share the same cleanup. The deadline forces exit code 1 for a hung processor. Forced termination can leave an active job for BullMQ stalled-job recovery, so processing remains at-least-once; retained job IDs deduplicate handoffs while they remain stored.
 
 ### Problem service
 

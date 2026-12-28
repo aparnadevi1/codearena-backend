@@ -198,6 +198,10 @@ GET `/api/v1/problems?tag=arrays&difficulty=Easy&search=sum&page=1&limit=10` com
 
 Admin-only PATCH `/api/v1/problems/:id/difficulty` accepts `{"difficulty":"Hard"}`. The field is required and must be exactly `Easy`, `Medium` or `Hard`; omitted, null, non-string and other values return 400 before database access. A valid request for a missing ID returns 404. Success returns 200 with the updated public problem; repeating the same difficulty is valid. Only difficulty changes: unrelated request fields are ignored, and judging cases remain private and unchanged. MongoDB update validators also enforce the schema enum. Existing difficulty filtering immediately reflects the change, and updates persist across restarts.
 
+### Docker execution worker
+
+Prepared submissions can now be executed by a separate Docker worker for Python 3.12, C++17 and Java 21. See [runner setup, limits, result flow and tests](runners/README.md). Run `npm run build:runners` once, then `npm run start:runner` alongside the intake worker. Results currently remain in the private completed execution job; persisting final submission statuses is the next checkpoint.
+
 ### Verification
 
 GitHub Actions runs the `Backend CI` workflow on pushes, pull requests and manual dispatches. It checks out the source, sets up Node.js 22, installs dependencies with `npm ci` and runs `npm test` for all current services. Fresh MongoDB 7 and Redis 7 service containers must pass their health checks before steps begin. `TEST_MONGODB_URI` and `TEST_REDIS_URL` are set in the job so real integration tests run rather than being skipped. Tests generate temporary keys themselves; no repository secrets or local `.env` are needed. This workflow validates the backend; it does not deploy the application.

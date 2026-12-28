@@ -43,6 +43,7 @@ jobs:
     env:
       TEST_MONGODB_URI: mongodb://127.0.0.1:27017
       TEST_REDIS_URL: redis://127.0.0.1:6379/2
+      TEST_DOCKER: '1'
 
     steps:
       - name: Check out source
@@ -59,6 +60,9 @@ jobs:
 
       - name: Install locked dependencies
         run: npm ci
+
+      - name: Build isolated Python, C++ and Java runners
+        run: npm run build:runners
 
       - name: Run backend unit and integration tests
         run: npm test

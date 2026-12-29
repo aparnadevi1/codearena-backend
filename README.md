@@ -24,7 +24,7 @@ An incremental implementation of the CodeArena backend, with persistent problem 
 - Create and edit optional descriptions with trimming and a 20,000-character limit; multiline text is preserved.
 - Delete a problem by ID, returning HTTP 204 with no response body, or HTTP 404 when it is missing.
 
-Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty until you create problems or run the optional seed command. Container execution and final result persistence are implemented. Scoped live Socket.IO notifications are implemented. Full user authentication and the frontend remain later stages.
+Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty until you create problems or run the optional seed command. Container execution and final result persistence are implemented. Scoped live Socket.IO notifications and a React practice workspace are implemented. Full user authentication and deployment remain later stages.
 
 ## Run locally
 
@@ -199,6 +199,10 @@ GET `/api/v1/problems?tag=arrays&difficulty=Easy&search=sum&page=1&limit=10` com
 
 Admin-only PATCH `/api/v1/problems/:id/difficulty` accepts `{"difficulty":"Hard"}`. The field is required and must be exactly `Easy`, `Medium` or `Hard`; omitted, null, non-string and other values return 400 before database access. A valid request for a missing ID returns 404. Success returns 200 with the updated public problem; repeating the same difficulty is valid. Only difficulty changes: unrelated request fields are ignored, and judging cases remain private and unchanged. MongoDB update validators also enforce the schema enum. Existing difficulty filtering immediately reflects the change, and updates persist across restarts.
 
+### React frontend and local web gateway
+
+See [frontend setup, live-flow explanation and tests](frontend/README.md). Build with `npm run build:frontend`, then run `npm run start:web` and open http://127.0.0.1:4100 alongside the existing services. The local gateway keeps backend keys server-side and binds status/ticket access to browser-session-created submissions. It is a local learning session, not persistent user login. React provides drafts, live result updates, fresh-ticket reconnect and HTTP fallback; the earlier completed frontend directory is unchanged.
+
 ### Socket Service
 
 Run `npm run start:socket` alongside the existing services. See [ticket authorization, live events, local watcher, configuration and recovery](services/socket-service/README.md). The local root .env needs a separate SOCKET_SERVICE_KEY shared by the Submission and Socket Services. Tickets scope one connection to one submission; no admin/service keys go into browser code. The Socket Service returns authoritative persisted snapshots, reconciles missed Pub/Sub hints and exposes /health and /ready on port 4104.
@@ -215,7 +219,7 @@ Terminal statuses: ACCEPTED, WRONG_ANSWER, COMPILATION_ERROR, RUNTIME_ERROR, TIM
 
 The result queue retains completed and failed jobs and retries transient MongoDB write errors ten times with exponential backoff starting at one second. Durable MongoDB writes happen before acknowledgement; a crash between those steps is safe to replay. An outage longer than the retry budget requires operator retry of retained work after recovery. Retention, monitoring, failed-job reconciliation and automatic backfill of execution jobs completed before this checkpoint remain operational work. No old completed jobs are silently re-run or learning data erased.
 
-GET /api/v1/submissions/:id (x-admin-key required) returns persisted terminal status, result and completedAt, with source still excluded. Nonterminal responses retain their previous shape. POST /api/v1/submissions/:id/queue returns an existing terminal record unchanged; create a new submission to execute again. Creation ignores caller-supplied status/result fields. Poll the protected GET or use the scoped Socket.IO service described below. The frontend UI is a later checkpoint. Keep admin keys in trusted local clients, not frontend code.
+GET /api/v1/submissions/:id (x-admin-key required) returns persisted terminal status, result and completedAt, with source still excluded. Nonterminal responses retain their previous shape. POST /api/v1/submissions/:id/queue returns an existing terminal record unchanged; create a new submission to execute again. Creation ignores caller-supplied status/result fields. Poll the protected GET or use the scoped Socket.IO service described below. The React workspace uses its local browser-session gateway for access. Keep admin keys in trusted local clients, not frontend code.
 
 Tests cover real MongoDB disconnect/reconnect, idempotent/racing writes, mismatched context, malformed jobs, retry/backlog, graceful draining, API authorization, final-result persistence across an HTTP process restart, and the full HTTP-to-worker-to-database flow. CI enables actual Docker execution for that full flow; local tests without TEST_DOCKER use an injected execution result while keeping HTTP, MongoDB, Redis, intake and result delivery real.
 

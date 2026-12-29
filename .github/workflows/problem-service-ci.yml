@@ -61,8 +61,20 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Build React frontend
+        run: npm run build:frontend
+
+      - name: Test React components and live-submission lifecycle
+        run: npm run test:frontend
+
       - name: Build isolated Python, C++ and Java runners
         run: npm run build:runners
 
       - name: Run backend unit and integration tests
         run: npm test
+
+      - name: Install Chromium headless shell
+        run: npm run install:browsers
+
+      - name: Test React through Docker, MongoDB and live sockets in Chromium
+        run: npm run test:browser

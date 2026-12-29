@@ -17,7 +17,13 @@
     "start:runner": "node --env-file-if-exists=.env services/evaluator-service/src/runner.js",
     "start:socket": "node --env-file-if-exists=.env services/socket-service/src/index.js",
     "dev:socket": "node --env-file-if-exists=.env --watch services/socket-service/src/index.js",
-    "watch:submission": "node --env-file-if-exists=.env scripts/watch-submission.js"
+    "watch:submission": "node --env-file-if-exists=.env scripts/watch-submission.js",
+    "dev:frontend": "vite --config frontend/vite.config.mjs",
+    "build:frontend": "vite build --config frontend/vite.config.mjs",
+    "test:frontend": "vitest run --config frontend/vite.config.mjs",
+    "start:web": "node --env-file-if-exists=.env services/gateway-service/src/server.js",
+    "install:browsers": "node scripts/browser-tools.js install",
+    "test:browser": "node scripts/browser-tools.js test"
   },
   "keywords": [],
   "author": "",
@@ -28,9 +34,19 @@
     "express": "^5.3.0",
     "ioredis": "6.2.0",
     "mongoose": "^9.13.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "socket.io": "4.8.4"
   },
   "devDependencies": {
-    "socket.io-client": "4.8.4"
+    "@playwright/test": "1.66.1",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@vitejs/plugin-react": "6.4.0",
+    "jsdom": "29.1.1",
+    "socket.io-client": "4.8.4",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
   }
 }

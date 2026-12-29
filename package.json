@@ -23,7 +23,9 @@
     "test:frontend": "vitest run --config frontend/vite.config.mjs",
     "start:web": "node --env-file-if-exists=.env services/gateway-service/src/server.js",
     "install:browsers": "node scripts/browser-tools.js install",
-    "test:browser": "node scripts/browser-tools.js test"
+    "test:browser": "node scripts/browser-tools.js test",
+    "start:auth": "node --env-file-if-exists=.env services/auth-service/src/server.js",
+    "dev:auth": "node --env-file-if-exists=.env --watch services/auth-service/src/server.js"
   },
   "keywords": [],
   "author": "",

@@ -1,4 +1,5 @@
 const { getQueueConfig } = require("../../../../shared/config/redis-queue.config");
+const { httpOrigin, requireServiceKey } = require("../../../../shared/config/auth.config");
 
 function origin(value, label) {
   let parsed;
@@ -20,6 +21,8 @@ function getSocketConfig(environment = process.env) {
   const origins = (environment.SOCKET_ALLOWED_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4100,http://127.0.0.1:4100").split(",").map((item) => origin(item.trim(), "SOCKET_ALLOWED_ORIGINS"));
   if (origins.length > 10) throw new Error("Configure at most ten allowed origins");
   return { ...getQueueConfig(environment), port, refreshIntervalMs, timeoutMs, serviceKey, origins,
+    authUrl: httpOrigin(environment.AUTH_SERVICE_URL || "http://127.0.0.1:4105", "AUTH_SERVICE_URL"),
+    authKey: environment.AUTH_SERVICE_KEY ? requireServiceKey(environment.AUTH_SERVICE_KEY, "AUTH_SERVICE_KEY") : undefined,
     submissionUrl: origin(environment.SUBMISSION_SERVICE_URL || "http://127.0.0.1:4102", "SUBMISSION_SERVICE_URL") };
 }
 module.exports = { getSocketConfig };

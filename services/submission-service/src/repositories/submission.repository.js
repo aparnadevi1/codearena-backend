@@ -13,8 +13,8 @@ function toSubmission(document) {
   };
 }
 
-async function insertSubmission({ problemId, language, sourceCode }) {
-  const document = await Submission.create({ problemId, language, sourceCode });
+async function insertSubmission({ problemId, language, sourceCode, userId = null }) {
+  const document = await Submission.create({ problemId, language, sourceCode, userId });
   return toSubmission(document);
 }
 
@@ -53,4 +53,11 @@ async function saveExecutionResult({ submissionId, problemId, language, result }
   if (!existing || existing.problemId !== problemId || existing.language !== language) return "MISMATCH";
   return JSON.stringify(parseResult(existing.result?.toObject())) === JSON.stringify(result) ? "DUPLICATE" : "CONFLICT";
 }
-module.exports = { insertSubmission, findSubmissionById, findSubmissionForQueue, markSubmissionQueued, saveExecutionResult };
+async function findOwnedSubmission(id, userId) {
+  const document = await Submission.findOne({ _id: id, userId });
+  return document ? toSubmission(document) : undefined;
+}
+async function listOwnedSubmissions(userId, limit = 20) {
+  return (await Submission.find({ userId }).sort({ createdAt: -1, _id: -1 }).limit(limit)).map(toSubmission);
+}
+module.exports = { insertSubmission, findSubmissionById, findSubmissionForQueue, markSubmissionQueued, saveExecutionResult, findOwnedSubmission, listOwnedSubmissions };

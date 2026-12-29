@@ -13,6 +13,7 @@ app.use("/health", healthRoutes);
 app.get("/ready", readinessCheck);
 app.use("/api/v1/submissions", submissionRoutes);
 app.use("/internal/v1/submissions", require("./routes/internal.routes"));
+app.use("/internal/v1/user-submissions", require("./routes/user-submissions.routes"));
 
 app.use((req, res) => {
   return res.status(404).json({ success: false, message: "Route not found", data: null });

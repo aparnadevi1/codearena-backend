@@ -7,7 +7,8 @@ const { getSocketConfig } = require("./config/socket.config");
 const { fetchSnapshot } = require("./clients/submission.client");
 const { isValidUuid } = require("../../../shared/validators/submission-input.validator");
 const { TERMINAL_STATUSES } = require("../../../shared/validators/execution-result.validator");
-const { statusChannel, ticketKey } = require("../../../shared/config/socket-events");
+const { statusChannel, ticketKey, sessionRevocationChannel } = require("../../../shared/config/socket-events");
+const { validateSocketSession } = require("../../../shared/clients/auth.client");
 
 async function startSocketService({ port, config = getSocketConfig(), connectionLifetimeMs = 300000, logger = console.log } = {}) {
   const subscriber = new Redis(config.redisUrl, { lazyConnect: true, maxRetriesPerRequest: null, connectTimeout: 2000,
@@ -41,6 +42,15 @@ async function startSocketService({ port, config = getSocketConfig(), connection
     if (inFlight.has(id)) return inFlight.get(id);
     const pending = (async () => {
       try {
+        const sessions = new Map();
+        for (const socketId of io.sockets.adapter.rooms.get(room(id)) || []) {
+          const socket = io.sockets.sockets.get(socketId);
+          if (!socket?.data.sessionId) continue;
+          if (!sessions.has(socket.data.sessionId)) sessions.set(socket.data.sessionId,
+            validateSocketSession(config, socket.data.sessionId, socket.data.userId, abort.signal).catch(() => false));
+          if (!await sessions.get(socket.data.sessionId)) socket.disconnect(true);
+        }
+        if (!io.sockets.adapter.rooms.has(room(id))) return;
         const snapshot = await fetchSnapshot(id, config, abort.signal);
         const serialized = JSON.stringify(snapshot);
         for (const socketId of io.sockets.adapter.rooms.get(room(id)) || []) {
@@ -76,7 +86,14 @@ async function startSocketService({ port, config = getSocketConfig(), connection
       if (!isReady() || typeof ticket !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(ticket)) throw new Error("Invalid ticket");
       const digest = createHash("sha256").update(ticket).digest("hex");
       // Redis GETDEL makes the ticket single-use even across concurrent connections/instances.
-      const id = await tickets.getdel(ticketKey(config.prefix, digest));
+      const value = await tickets.getdel(ticketKey(config.prefix, digest));
+      let id = value;
+      if (typeof value === "string" && value.startsWith("{")) {
+        const identity = JSON.parse(value);
+        if (!isValidUuid(identity.submissionId) || !isValidUuid(identity.userId) || !/^[0-9a-f]{64}$/.test(identity.sessionId) ||
+            !await validateSocketSession(config, identity.sessionId, identity.userId, abort.signal)) throw Error("Session unavailable");
+        id = identity.submissionId; socket.data.userId = identity.userId; socket.data.sessionId = identity.sessionId;
+      }
       if (!isValidUuid(id)) throw new Error("Invalid ticket");
       socket.data.submissionId = id;
       next();
@@ -90,6 +107,15 @@ async function startSocketService({ port, config = getSocketConfig(), connection
     Promise.resolve(socket.join(room(id))).then(() => refresh(id)).catch(() => socket.disconnect(true));
   });
   subscriber.on("message", (channel, text) => {
+    if (channel === sessionRevocationChannel(config.prefix) && text.length <= 256) {
+      try {
+        const { sessionId } = JSON.parse(text);
+        if (/^[0-9a-f]{64}$/.test(sessionId || "")) for (const socket of io.sockets.sockets.values()) {
+          if (socket.data.sessionId === sessionId) socket.disconnect(true);
+        }
+      } catch { /* Session validation also runs during each periodic refresh. */ }
+      return;
+    }
     if (channel !== statusChannel(config.prefix) || text.length > 256) return;
     try {
       const { submissionId } = JSON.parse(text);
@@ -111,7 +137,7 @@ async function startSocketService({ port, config = getSocketConfig(), connection
       await Promise.race([(async () => {
         await Promise.all([subscriber.connect(), tickets.connect()]);
         if (abort.signal.aborted) throw new Error("Socket startup cancelled");
-        await subscriber.subscribe(statusChannel(config.prefix)); subscribed = true;
+        await subscriber.subscribe(statusChannel(config.prefix), sessionRevocationChannel(config.prefix)); subscribed = true;
       })(), new Promise((resolve, reject) => { timer = setTimeout(() => reject(new Error("Socket startup timed out")), 5000); })]);
     } finally { clearTimeout(timer); }
     server.listen(port ?? config.port, "127.0.0.1");

@@ -34,7 +34,7 @@ export function useLiveSubmission(active, socketUrl, { client = api, connectSock
       if (!live()) return;
       if (value?.status === 404 || value?.status === 401) {
         stopped = true; clearTimeout(retryTimer); clearInterval(pollTimer); dropSocket(); controller.abort();
-        setConnection('unavailable'); setError('This local browser session can no longer access the submission. Your code draft is preserved.');
+        setConnection('unavailable'); setError('This submission is unavailable for your account. Your code draft is preserved.');
       } else setConnection('refresh');
     }
     async function poll() {

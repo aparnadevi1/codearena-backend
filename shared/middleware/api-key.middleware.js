@@ -1,4 +1,9 @@
 const { createHash, timingSafeEqual } = require("node:crypto");
+function matchesKey(supplied, expected) {
+  if (typeof supplied !== "string" || !supplied || typeof expected !== "string" || !expected) return false;
+  const digest = (value) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(supplied), digest(expected));
+}
 
 function requireKey(environmentName, headerName) {
   return (req, res, next) => {
@@ -8,8 +13,7 @@ function requireKey(environmentName, headerName) {
     }
 
     const supplied = req.get(headerName);
-    const digest = (value) => createHash("sha256").update(value).digest();
-    if (!supplied || !timingSafeEqual(digest(supplied), digest(expected))) {
+    if (!matchesKey(supplied, expected)) {
       return res.status(401).json({ success: false, message: "Unauthorized", data: null });
     }
 
@@ -17,4 +21,4 @@ function requireKey(environmentName, headerName) {
   };
 }
 
-module.exports = { requireKey };
+module.exports = { requireKey, matchesKey };

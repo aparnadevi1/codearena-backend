@@ -11,7 +11,7 @@ async function createSubmission(req, res) {
     });
   }
 
-  const submission = await addSubmission(input);
+  const submission = await addSubmission({ ...input, ...(req.authUserId ? { userId: req.authUserId } : {}) });
   return res.status(201).json({ success: true, message: "Submission queued successfully", data: submission });
 }
 

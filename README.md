@@ -24,7 +24,7 @@ An incremental implementation of the CodeArena backend, with persistent problem 
 - Create and edit optional descriptions with trimming and a 20,000-character limit; multiline text is preserved.
 - Delete a problem by ID, returning HTTP 204 with no response body, or HTTP 404 when it is missing.
 
-Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty until you create problems or run the optional seed command. Container execution and final result persistence are implemented. Scoped live Socket.IO notifications and a React practice workspace are implemented. Full user authentication and deployment remain later stages.
+Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty until you create problems or run the optional seed command. Container execution and final result persistence are implemented. Scoped live Socket.IO notifications and a React practice workspace are implemented. Persistent registration/login, owned history and logout revocation are implemented. Password recovery, email verification and deployment remain later stages.
 
 ## Run locally
 
@@ -199,9 +199,13 @@ GET `/api/v1/problems?tag=arrays&difficulty=Easy&search=sum&page=1&limit=10` com
 
 Admin-only PATCH `/api/v1/problems/:id/difficulty` accepts `{"difficulty":"Hard"}`. The field is required and must be exactly `Easy`, `Medium` or `Hard`; omitted, null, non-string and other values return 400 before database access. A valid request for a missing ID returns 404. Success returns 200 with the updated public problem; repeating the same difficulty is valid. Only difficulty changes: unrelated request fields are ignored, and judging cases remain private and unchanged. MongoDB update validators also enforce the schema enum. Existing difficulty filtering immediately reflects the change, and updates persist across restarts.
 
+### Persistent accounts and ownership
+
+Run `npm run start:auth` and configure the server-only AUTH_SERVICE_KEY/GATEWAY_SERVICE_KEY in the local .env. The [Auth Service guide](services/auth-service/README.md) explains register/login/logout, seven-day Mongo-backed sessions, password hashing, stored submission owners, revocable live tickets and tests. Login and history survive Gateway/Auth restarts. Existing unowned submissions are preserved as admin-only records.
+
 ### React frontend and local web gateway
 
-See [frontend setup, live-flow explanation and tests](frontend/README.md). Build with `npm run build:frontend`, then run `npm run start:web` and open http://127.0.0.1:4100 alongside the existing services. The local gateway keeps backend keys server-side and binds status/ticket access to browser-session-created submissions. It is a local learning session, not persistent user login. React provides drafts, live result updates, fresh-ticket reconnect and HTTP fallback; the earlier completed frontend directory is unchanged.
+See [frontend setup, live-flow explanation and tests](frontend/README.md). Build with `npm run build:frontend`, then run `npm run start:web` and open http://127.0.0.1:4100 alongside the existing services. The local gateway keeps backend keys server-side, verifies Mongo-backed login sessions through Auth Service and requests owner-filtered submission data. React provides drafts, live result updates, fresh-ticket reconnect and HTTP fallback; the earlier completed frontend directory is unchanged.
 
 ### Socket Service
 

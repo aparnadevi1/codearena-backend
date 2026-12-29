@@ -14,6 +14,7 @@ const resultSchema = new mongoose.Schema({
 
 const submissionSchema = new mongoose.Schema({
   _id: { type: String, default: randomUUID },
+  userId: { type: String, cast: false, default: null, immutable: true, index: true, validate: (value) => value === null || isValidUuid(value) },
   problemId: { type: String, cast: false, required: true, validate: isValidUuid },
   language: { type: String, cast: false, required: true, enum: SUPPORTED_LANGUAGES },
   sourceCode: {

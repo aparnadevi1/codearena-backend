@@ -3,7 +3,11 @@ const checks = [
   ["Problem Service", "http://127.0.0.1:4101/health"],
   ["Submission Service", "http://127.0.0.1:4102/health"],
   ["Socket Service", "http://127.0.0.1:4104/health"],
-  ["Auth Service", "http://127.0.0.1:4105/health"]
+  ["Auth Service", "http://127.0.0.1:4105/health"],
+  ["Problem readiness", "http://127.0.0.1:4101/ready"],
+  ["Submission readiness", "http://127.0.0.1:4102/ready"],
+  ["Socket readiness", "http://127.0.0.1:4104/ready"],
+  ["Auth readiness", "http://127.0.0.1:4105/ready"]
 ];
 
 (async () => {

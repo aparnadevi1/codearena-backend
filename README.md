@@ -24,7 +24,7 @@ An incremental implementation of the CodeArena backend, with persistent problem 
 - Create and edit optional descriptions with trimming and a 20,000-character limit; multiline text is preserved.
 - Delete a problem by ID, returning HTTP 204 with no response body, or HTTP 404 when it is missing.
 
-Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty until you create problems or run the optional seed command. Container execution and final result persistence are implemented. Scoped live Socket.IO notifications and a React practice workspace are implemented. Persistent registration/login, owned history and logout revocation are implemented. Password recovery, email verification and deployment remain later stages.
+Problem data is stored in MongoDB and survives HTTP server restarts. The original sample array is retained as a learning reference but is no longer used by the repository. Sample problems are not automatically seeded; a new database starts empty until you create problems or run the optional seed command. Container execution and final result persistence are implemented. Scoped live Socket.IO notifications, persistent registration/login, owned history, logout revocation and a protected local admin console are implemented. The one-command local stack, readiness checks and release artifact workflow are documented in [DEPLOYMENT.md](DEPLOYMENT.md). Password recovery, email verification and cloud-specific deployment are intentionally separate product decisions rather than hidden assumptions.
 
 ## Run locally
 

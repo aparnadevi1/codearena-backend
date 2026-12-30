@@ -1,0 +1,45 @@
+name: Release artifact
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build and package CodeArena
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build frontend
+        run: npm run build:frontend
+      - name: Run frontend tests
+        run: npm run test:frontend
+      - name: Create source and build artifact
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME:-manual}"
+          tar --exclude='./node_modules' --exclude='./.git' --exclude='./.env' \
+            --exclude='./test-results' --exclude='./playwright-report' \
+            -czf "codearena-${version}.tar.gz" .
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: codearena-${{ github.ref_name || 'manual' }}
+          path: codearena-*.tar.gz
+          if-no-files-found: error

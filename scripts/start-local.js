@@ -84,6 +84,10 @@ async function main() {
   await waitForHealth("Socket Service", "http://127.0.0.1:4104/health");
   await waitForHealth("Auth Service", "http://127.0.0.1:4105/health");
   await waitForHealth("Web Gateway", "http://127.0.0.1:4100/health");
+  await waitForHealth("Problem Service readiness", "http://127.0.0.1:4101/ready");
+  await waitForHealth("Submission Service readiness", "http://127.0.0.1:4102/ready");
+  await waitForHealth("Socket Service readiness", "http://127.0.0.1:4104/ready");
+  await waitForHealth("Auth Service readiness", "http://127.0.0.1:4105/ready");
   console.log("CodeArena is ready at http://127.0.0.1:4100");
   console.log("Run `npm run seed` in another terminal if the problem list is empty.");
   console.log("Press Ctrl+C to stop application services. Docker data remains available for the next run.");

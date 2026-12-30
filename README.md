@@ -28,6 +28,21 @@ Problem data is stored in MongoDB and survives HTTP server restarts. The origina
 
 ## Run locally
 
+### One-command local stack
+
+Docker Desktop is the only prerequisite for the complete laptop copy. The launcher starts persistent MongoDB and Redis containers, builds the React bundle and language runner images, then starts the Problem, Submission, Evaluator, Docker Runner, Socket, Auth and Web Gateway processes:
+
+```powershell
+npm ci
+Copy-Item .env.example .env
+# Fill the five blank server-only keys in .env with different random values.
+npm run start:local
+```
+
+Open http://127.0.0.1:4100. If the challenge list is empty, run `npm run seed` in a second terminal. `npm run check:local` performs a read-only health check against every HTTP service. `npm run start:local:fast` skips rebuilding assets when they are already current. Press Ctrl+C to stop application processes; MongoDB and Redis data remain in the named Docker volumes. Stop those containers explicitly with `npm run infra:down`.
+
+The local Compose file maps MongoDB to port 27018 and Redis to 6380 to match `.env.example`, enables Redis AOF persistence and `noeviction`, and includes container health checks. It is intentionally a laptop setup, not an internet-facing deployment.
+
 ### Submission creation and persistence
 
 Run `npm run start:submission` in a second terminal (or `npm run dev:submission` for automatic restarting). This independent Express process defaults to `http://127.0.0.1:4102`, using `SUBMISSION_PORT` from the optional local `.env` or shell environment. An unset/empty value defaults to 4102; invalid integers/ranges stop startup. The existing `PORT` variable belongs to the problem service and does not affect the submission port. The normal `npm start`/`npm run dev` commands still start the problem service.

@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { useLiveSubmission } from './useLiveSubmission.js';
 import ResultPanel from './ResultPanel.jsx';
 import AuthForm from './AuthForm.jsx';
+import AdminPanel from './AdminPanel.jsx';
 const languages = { python: 'Python 3.12', cpp: 'C++17', java: 'Java 21' };
 const read = (key) => { try { return JSON.parse(localStorage.getItem('codearena-learning:' + key)); } catch { return null; } };
 const write = (key, value) => { try { localStorage.setItem('codearena-learning:' + key, JSON.stringify(value)); return true; } catch { return false; } };
@@ -23,6 +24,7 @@ export default function App() {
   const [active, setActive] = useState(null), [loading, setLoading] = useState(true), [posting, setPosting] = useState(false);
   const [error, setError] = useState(''), [reload, setReload] = useState(0), [draftSaved, setDraftSaved] = useState(true);
   const [user, setUser] = useState(null), [authMode, setAuthMode] = useState(null), [history, setHistory] = useState([]), [authBusy, setAuthBusy] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
   const currentUser = useRef(null);
   const accountVersion = useRef(0);
   const scope = user?.id || 'guest';
@@ -134,10 +136,11 @@ export default function App() {
     return () => { controller?.abort(); window.removeEventListener('storage', changed); window.removeEventListener('focus', synchronize); };
   }, [selected, language, user?.id]);
   return <div className="app-shell">
-    <header className="topbar"><a className="brand" href="/" aria-label="CodeArena home"><span className="brand-symbol">{'{ }'}</span>CodeArena<span className="brand-dot">.</span></a><span className="workspace-label">PRACTICE WORKSPACE</span><span className="local-badge"><i />Local environment</span><div className="account-actions">{user ? <><span className="account-name">{user.name}</span><button disabled={authBusy || posting} onClick={logout}>Sign out</button></> : <button onClick={() => setAuthMode('login')}>Sign in</button>}</div></header>
+    <header className="topbar"><a className="brand" href="/" aria-label="CodeArena home"><span className="brand-symbol">{'{ }'}</span>CodeArena<span className="brand-dot">.</span></a><span className="workspace-label">PRACTICE WORKSPACE</span><span className="local-badge"><i />Local environment</span><div className="account-actions"><button onClick={() => setAdminOpen(true)}>Admin console</button>{user ? <><span className="account-name">{user.name}</span><button disabled={authBusy || posting} onClick={logout}>Sign out</button></> : <button onClick={() => setAuthMode('login')}>Sign in</button>}</div></header>
     <main>
       <div className="page-heading"><div><p className="eyebrow">A LITTLE PRACTICE, EVERY DAY</p><h1>Think. Code. Improve.</h1><p>Choose a challenge and turn your approach into a working solution.</p></div><span className="workspace-count">{problems.length.toString().padStart(2, '0')}<small>challenges</small></span></div>
       {authMode && <AuthForm key={authMode} mode={authMode} setMode={setAuthMode} onSuccess={authenticated} onClose={() => setAuthMode(null)} />}
+      {adminOpen && <AdminPanel onClose={() => setAdminOpen(false)} onChanged={() => setReload((value) => value + 1)} />}
       {error && <div className="page-error" role="alert">{error}{!problems.length && <button onClick={() => setReload((value) => value + 1)}>Retry loading</button>}</div>}
       {loading ? <div className="loading-state" role="status">Loading your workspace…</div> : !problems.length ? <div className="loading-state">No problems yet. Run the local seed command, then reload this page.</div> : <div className="workspace-grid">
         <aside className="problem-list" aria-label="Problems"><div className="sidebar-title"><h2>Challenges</h2><span>{problems.length}</span></div>

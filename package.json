@@ -25,7 +25,12 @@
     "install:browsers": "node scripts/browser-tools.js install",
     "test:browser": "node scripts/browser-tools.js test",
     "start:auth": "node --env-file-if-exists=.env services/auth-service/src/server.js",
-    "dev:auth": "node --env-file-if-exists=.env --watch services/auth-service/src/server.js"
+    "dev:auth": "node --env-file-if-exists=.env --watch services/auth-service/src/server.js",
+    "infra:up": "docker compose -f docker-compose.local.yml up -d",
+    "infra:down": "docker compose -f docker-compose.local.yml down",
+    "start:local": "node scripts/start-local.js",
+    "start:local:fast": "node scripts/start-local.js --skip-build",
+    "check:local": "node scripts/check-local.js"
   },
   "keywords": [],
   "author": "",

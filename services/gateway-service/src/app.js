@@ -1,11 +1,13 @@
 const express = require("express");
 const path = require("node:path");
+const { randomBytes, timingSafeEqual } = require("node:crypto");
 const { authRequest, parseIdentity } = require("../../../shared/clients/auth.client");
 const { isValidUuid, parseSubmissionInput } = require("../../../shared/validators/submission-input.validator");
 const { parseSnapshot } = require("../../../shared/validators/submission-snapshot.validator");
 
 function createGatewayApp(config) {
   const app = express();
+  const adminSessions = new Map();
   const fail = (res, status, message) => res.status(status).json({ success: false, message, data: null });
   app.disable("x-powered-by");
   app.use((req, res, next) => {
@@ -23,22 +25,45 @@ function createGatewayApp(config) {
     next();
   }, express.json({ limit: "2mb" }));
 
-  async function upstream(url, { method = "GET", body, identity } = {}) {
+  async function upstream(url, { method = "GET", body, identity, headers = {} } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), config.timeoutMs);
     try {
       const response = await fetch(url, { method, redirect: "error", cache: "no-store", signal: controller.signal,
-        headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}), ...(identity ? { "x-service-key": config.gatewayKey, "x-user-id": identity.user.id, "x-session-id": identity.sessionId } : {}) },
+        headers: { Accept: "application/json", ...headers, ...(body ? { "Content-Type": "application/json" } : {}), ...(identity ? { "x-service-key": config.gatewayKey, "x-user-id": identity.user.id, "x-session-id": identity.sessionId } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}) });
-      const value = await response.json();
+      const value = response.status === 204 ? null : await response.json();
       return { status: response.status, value };
     } finally { clearTimeout(timer); }
   }
   const cookieOptions = { httpOnly: true, sameSite: "strict", path: "/api/browser" };
+  const adminCookieOptions = { httpOnly: true, sameSite: "strict", path: "/api/browser/admin", maxAge: 30 * 60 * 1000 };
+  const readCookie = (req, name) => (req.get("cookie") || "").split(";").map((part) => part.trim()).find((part) => part.startsWith(name + "="))?.slice(name.length + 1);
   const readToken = (req) => {
-    const token = (req.get("cookie") || "").split(";").map((part) => part.trim()).find((part) => part.startsWith("codearena_session="))?.slice("codearena_session=".length);
+    const token = readCookie(req, "codearena_session");
     return typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : undefined;
   };
+  const sameSecret = (left, right) => {
+    if (typeof left !== "string" || typeof right !== "string" || !left || left.length !== right.length) return false;
+    return timingSafeEqual(Buffer.from(left), Buffer.from(right));
+  };
+  const adminIdentity = (req) => {
+    const token = readCookie(req, "codearena_admin"), record = token && adminSessions.get(token);
+    if (!record || record < Date.now()) { if (token) adminSessions.delete(token); return undefined; }
+    return token;
+  };
+  const requireAdmin = (req, res, next) => {
+    if (!adminIdentity(req)) return fail(res, 401, "Admin login required");
+    next();
+  };
+  const adminHeaders = () => ({ "x-admin-key": config.adminKey });
+  const forwardAdmin = (res, result) => {
+    if (result.status === 204) return res.status(204).end();
+    if (![200, 201].includes(result.status) || !result.value || result.value.success !== true) return fail(res, 503, "Problem administration is temporarily unavailable");
+    return res.status(result.status).json(result.value);
+  };
+  const allowedProblemFields = ["title", "difficulty", "description", "inputFormat", "outputFormat", "constraints", "examples", "tags", "timeLimitMs", "memoryLimitMb", "languageConfigs"];
+  const pickProblemFields = (body) => Object.fromEntries(allowedProblemFields.filter((field) => Object.prototype.hasOwnProperty.call(body || {}, field)).map((field) => [field, body[field]]));
   async function identify(req) {
     const token = readToken(req); if (!token) return undefined;
     const result = await authRequest(config, "/v1/session", { token });
@@ -52,6 +77,35 @@ function createGatewayApp(config) {
     if (!identity) { res.clearCookie("codearena_session", cookieOptions); return fail(res, 401, "Please sign in to access submissions"); }
     req.identity = identity; next();
   }
+  app.post("/api/browser/admin/login", (req, res) => {
+    if (!config.adminKey || !sameSecret(req.body?.key, config.adminKey)) return fail(res, 401, "Admin key is incorrect");
+    const token = randomBytes(32).toString("base64url");
+    adminSessions.set(token, Date.now() + adminCookieOptions.maxAge);
+    res.cookie("codearena_admin", token, adminCookieOptions);
+    return res.json({ success: true, data: { expiresInMinutes: 30 } });
+  });
+  app.post("/api/browser/admin/logout", (req, res) => {
+    const token = readCookie(req, "codearena_admin"); if (token) adminSessions.delete(token);
+    res.clearCookie("codearena_admin", adminCookieOptions); return res.json({ success: true, data: null });
+  });
+  app.get("/api/browser/admin/problems", requireAdmin, async (req, res) => {
+    const result = await upstream(`${config.problemUrl}/api/v1/problems?limit=100`, { headers: adminHeaders() });
+    return forwardAdmin(res, result);
+  });
+  app.post("/api/browser/admin/problems", requireAdmin, async (req, res) => {
+    const result = await upstream(`${config.problemUrl}/api/v1/problems`, { method: "POST", body: pickProblemFields(req.body), headers: adminHeaders() });
+    return forwardAdmin(res, result);
+  });
+  app.patch("/api/browser/admin/problems/:id", requireAdmin, async (req, res) => {
+    if (!isValidUuid(req.params.id) || typeof req.body?.title !== "string") return fail(res, 400, "A valid problem ID and title are required");
+    const result = await upstream(`${config.problemUrl}/api/v1/problems/${req.params.id}`, { method: "PATCH", body: { title: req.body.title }, headers: adminHeaders() });
+    return forwardAdmin(res, result);
+  });
+  app.delete("/api/browser/admin/problems/:id", requireAdmin, async (req, res) => {
+    if (!isValidUuid(req.params.id)) return fail(res, 400, "Invalid problem ID");
+    const result = await upstream(`${config.problemUrl}/api/v1/problems/${req.params.id}`, { method: "DELETE", headers: adminHeaders() });
+    return forwardAdmin(res, result);
+  });
   app.get("/api/browser/session", async (req, res) => {
     const identity = await identify(req);
     if (!identity && readToken(req)) res.clearCookie("codearena_session", cookieOptions);

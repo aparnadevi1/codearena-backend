@@ -13,7 +13,7 @@ async function request(path, { method = 'GET', body, signal } = {}) {
       ...(body ? { body: JSON.stringify(body) } : {}) });
     const value = await response.json();
     if (!response.ok || value.success !== true) {
-      if (response.status === 401 && !path.startsWith('/auth/') && !controller.signal.aborted) window.dispatchEvent(new Event('codearena:unauthorized'));
+      if (response.status === 401 && !path.startsWith('/auth/') && !path.startsWith('/admin/') && !controller.signal.aborted) window.dispatchEvent(new Event('codearena:unauthorized'));
       throw new ApiError(value.message || 'The local service is unavailable', response.status, value.data);
     }
     return value.data;
@@ -28,5 +28,11 @@ export const api = {
   problems: (signal) => request('/problems?limit=100', { signal }),
   create: (input, signal) => request('/submissions', { method: 'POST', body: input, signal }),
   submission: (id, signal) => request(`/submissions/${id}`, { signal }),
-  ticket: (id, signal) => request(`/submissions/${id}/socket-ticket`, { method: 'POST', signal })
+  ticket: (id, signal) => request(`/submissions/${id}/socket-ticket`, { method: 'POST', signal }),
+  adminLogin: (key) => request('/admin/login', { method: 'POST', body: { key } }),
+  adminLogout: () => request('/admin/logout', { method: 'POST' }),
+  adminProblems: (signal) => request('/admin/problems', { signal }),
+  adminCreateProblem: (input) => request('/admin/problems', { method: 'POST', body: input }),
+  adminRenameProblem: (id, title) => request(`/admin/problems/${id}`, { method: 'PATCH', body: { title } }),
+  adminDeleteProblem: (id) => request(`/admin/problems/${id}`, { method: 'DELETE' })
 };

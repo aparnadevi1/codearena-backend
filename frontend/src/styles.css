@@ -741,4 +741,19 @@ pre {
 .history-list button { display:block; width:100%; text-align:left; background:transparent; border:0; border-top:1px solid #e3e9dd; padding:10px 0; color:#607957; }
 .history-list strong { display:block; font-size:10px; }
 .history-list span,.history-list p { display:block; margin-top:5px; font-size:8px; color:#8c9d80; }
+.admin-panel { margin-bottom:24px; padding:26px; border:1px solid #d7dfcf; border-radius:12px; background:#fbfdf7; }
+.admin-heading { display:flex; justify-content:space-between; gap:20px; margin-bottom:20px; }
+.admin-heading h2 { font-family:Georgia,serif; font-size:27px; font-weight:400; margin-bottom:8px; }
+.admin-heading p:not(.eyebrow) { color:#7b8d72; font-size:12px; line-height:1.7; }
+.admin-heading button,.admin-login button,.admin-create button,.admin-list-header button,.admin-row button { border:1px solid #c8d4c1; border-radius:6px; background:#f5f8ef; color:#395b40; padding:8px 12px; font:inherit; font-size:10px; }
+.admin-login,.admin-create { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-bottom:18px; }
+.admin-login label,.admin-create label { display:grid; gap:5px; font-size:11px; color:#59714f; }
+.admin-login input,.admin-create input,.admin-create select,.admin-row input { min-width:180px; padding:9px; border:1px solid #cddbc4; border-radius:5px; background:white; font:inherit; }
+.admin-create button { background:#294b3b; color:white; border-color:#294b3b; }
+.admin-list { border-top:1px solid #e3e9dd; }
+.admin-list-header { display:flex; justify-content:space-between; align-items:center; padding:14px 0 8px; font-size:11px; }
+.admin-row { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid #eef2e9; }
+.admin-row input { flex:1; min-width:100px; }
+.admin-row .difficulty { width:58px; }
+.admin-empty { color:#8c9d80; font-size:11px; padding:15px 0; }
 @media(max-width:640px) { .account-actions { font-size:9px; gap:5px; } .account-name { max-width:65px; } .local-badge { display:none; } .account-actions { margin-left:auto; } .auth-panel { grid-template-columns:1fr; gap:20px; padding:20px; } .history-list { width:100%; padding-top:18px; } }
